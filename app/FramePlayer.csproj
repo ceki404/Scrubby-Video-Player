@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FramePlayer</RootNamespace>
+    <AssemblyName>Scrubby</AssemblyName>
+    <!-- The version in the exe's properties is the one in AppInfo.cs. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\core\AppInfo.cs')), '(?&lt;=Version = .)[0-9.]+'))</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <StartupObject>FramePlayer.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\icon\Scrubby.ico</ApplicationIcon>
+    <!-- Compile methods with loops fully at once: otherwise .NET re-compiles the render loop while it runs, a 13 ms stall. -->
+    <TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>
+    <DefaultItemExcludes>$(DefaultItemExcludes);out\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\core\FramePlayer.Core.csproj" />
+    <ProjectReference Include="..\ui\FramePlayer.Ui.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" Version="8.1.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.DXGI" Version="3.9.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+  </ItemGroup>
+
+  <!-- Run by package.cmd: PackageDir gets Scrubby.exe and the folder app with everything else. The exe is the SDK's own
+       starter program, told to run app\Scrubby.dll; .NET, FFmpeg and the fonts are found next to that DLL. -->
+  <Target Name="Package" DependsOnTargets="Publish">
+    <ItemGroup>
+      <NotPackaged Include="$(PublishDir)*.pdb;$(PublishDir)$(AssemblyName).exe" />
+      <FFmpegDll Include="$(FFmpegDir)\*.dll" />
+    </ItemGroup>
+    <Error Condition="'@(FFmpegDll)' == ''" Text="No FFmpeg DLLs in $(FFmpegDir)" />
+    <Delete Files="@(NotPackaged)" />
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(PublishDir)" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(PackageDir)\$(AssemblyName).exe" AppBinaryName="app\$(AssemblyName).dll"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="true" />
+    <WriteLinesToFile File="$(PackageDir)\README.txt" Overwrite="true"
+                      Lines="Scrubby is a video player for looking at videos frame by frame.;Double-click Scrubby.exe to start it. Keep the folder app next to it.;Version $(Version)" />
+  </Target>
+</Project>

@@ -1,0 +1,7 @@
+<Project>
+  <!-- The compiler writes the folder a program was built in into the built files. Without this line that folder,
+       with the Windows user name in it, could be read out of every exe and dll that is handed on. -->
+  <PropertyGroup>
+    <PathMap>$(MSBuildThisFileDirectory)=Scrubby/</PathMap>
+  </PropertyGroup>
+</Project>

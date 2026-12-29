@@ -1,0 +1,210 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:FramePlayer.Ui">
+    <!-- The lists of the side menu (DESIGN.md 2.19, 3.5 to 3.8): the list box, its rows and what each kind of row
+         shows. Merged into the side menu's own resources. -->
+
+    <ui:TreeRowTemplates x:Key="row-tree" />
+
+    <Style TargetType="ui:VideoListBox">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="IsTextSearchEnabled" Value="False" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:VideoListBox">
+                    <ui:ThinScrollViewer CanContentScroll="True">
+                        <ItemsPresenter />
+                    </ui:ThinScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ui:VideoRow">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource focus-ring-inside}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:VideoRow">
+                    <Grid Background="Transparent">
+                        <ui:StateFill x:Name="Fill" IsHot="{TemplateBinding IsMouseOver}" IsDown="{TemplateBinding IsPressed}" />
+                        <!-- The hairline above every row but the first; it begins where the label begins. -->
+                        <Border x:Name="Line" Height="1" VerticalAlignment="Top" Margin="{Binding LineMargin}" Background="{DynamicResource separator}" />
+                        <ContentPresenter Margin="16,0" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                            <Setter TargetName="Line" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <!-- The open video: a lighter row. -->
+                        <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                            <Setter TargetName="Fill" Property="RestFill" Value="{DynamicResource block-hover}" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsOpen}" Value="True" />
+                                <Condition Binding="{Binding Path=(ui:Theme.Contrast)}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Fill" Property="RestFill" Value="{DynamicResource accent}" />
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource on-accent}" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                            <Setter TargetName="Fill" Property="HoverFill" Value="{x:Null}" />
+                            <Setter TargetName="Fill" Property="PressedFill" Value="{x:Null}" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Folder list: [16][marker 16][flags][name ...][8][duration][16]. -->
+    <DataTemplate x:Key="row-folder">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:Icon x:Name="Marker" Size="8" Margin="4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <ui:TagFlags Grid.Column="1" Tags="{Binding Tags}" VerticalAlignment="Center" />
+            <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="2" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Time" Grid.Column="3" Text="{Binding Duration}" Style="{DynamicResource code}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                <Setter TargetName="NameText" Property="TextElement.FontWeight" Value="Medium" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                <Setter TargetName="Marker" Property="Kind" Value="marker" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- Liked: two lines, 22 + 18. The second one starts under the name. A missing video: a warning sign, "Missing", two buttons. -->
+    <DataTemplate x:Key="row-liked">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:Icon x:Name="Marker" Size="8" Margin="4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <Grid Grid.Column="1" VerticalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="22" />
+                    <RowDefinition Height="18" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:TagFlags Tags="{Binding Tags}" VerticalAlignment="Center" />
+                <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <ui:EllipsisText x:Name="Second" Grid.Row="1" Grid.Column="1" Text="{Binding SecondLine}" AtEnd="True" HasTip="False" Style="{DynamicResource note}" TextElement.Foreground="{DynamicResource text-muted}" HorizontalAlignment="Left" />
+                <TextBlock x:Name="Time" Grid.Row="1" Grid.Column="2" Text="{Binding Duration}" Style="{DynamicResource code}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" />
+            </Grid>
+            <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Margin="8,0,-8,0" VerticalAlignment="Center" Visibility="Collapsed">
+                <ui:KitButton Content="Locate…" Tag="locate" Style="{DynamicResource button-small-quiet}" Focusable="False" />
+                <ui:KitButton Content="Remove" Tag="remove" Style="{DynamicResource button-small-quiet}" Focusable="False" Margin="4,0,0,0" />
+            </StackPanel>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                <Setter TargetName="NameText" Property="TextElement.FontWeight" Value="Medium" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                <Setter TargetName="Marker" Property="Kind" Value="marker" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                <Setter TargetName="Marker" Property="Kind" Value="warning" />
+                <Setter TargetName="Marker" Property="Size" Value="12" />
+                <Setter TargetName="Marker" Property="Margin" Value="0" />
+                <Setter TargetName="Marker" Property="Foreground" Value="{DynamicResource warning}" />
+                <Setter TargetName="NameText" Property="TextElement.Foreground" Value="{DynamicResource text-disabled}" />
+                <Setter TargetName="Time" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- A playlist: [16][chevron 16][4][folder 20][8][name ...][8][count][16]. RenameHost takes the name field while renaming. -->
+    <DataTemplate x:Key="row-playlist">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:Icon x:Name="Chevron" Kind="chevron-right" Size="16" Foreground="{DynamicResource text-muted}" VerticalAlignment="Center" />
+            <ui:Icon x:Name="Folder" Grid.Column="2" Kind="folder" VerticalAlignment="Center" />
+            <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="4" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+            <Decorator x:Name="RenameHost" Grid.Column="4" Margin="-9,0,0,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="Count" Grid.Column="5" Text="{Binding Count}" Style="{DynamicResource caption}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                <Setter TargetName="Chevron" Property="Kind" Value="chevron-down" />
+                <Setter TargetName="Folder" Property="Kind" Value="folder-open" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                <Setter TargetName="NameText" Property="TextElement.FontWeight" Value="Medium" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- A video of a playlist: [16][indent 40][marker 16][flags][name ...][8][duration][16]; "Missing" in place of the duration. -->
+    <DataTemplate x:Key="row-playlist-video">
+        <Grid Margin="40,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:Icon x:Name="Marker" Size="8" Margin="4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <ui:TagFlags Grid.Column="1" Tags="{Binding Tags}" VerticalAlignment="Center" />
+            <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="2" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Time" Grid.Column="3" Text="{Binding Duration}" Style="{DynamicResource code}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="Gone" Grid.Column="3" Text="Missing" Style="{DynamicResource note}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                <Setter TargetName="NameText" Property="TextElement.FontWeight" Value="Medium" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                <Setter TargetName="Marker" Property="Kind" Value="marker" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                <Setter TargetName="NameText" Property="TextElement.Foreground" Value="{DynamicResource text-disabled}" />
+                <Setter TargetName="Time" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Gone" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- "No videos yet" under an open, empty playlist: one line at the indent. -->
+    <DataTemplate x:Key="row-note">
+        <TextBlock Text="{Binding Name}" Style="{DynamicResource note}" Foreground="{DynamicResource text-muted}" Margin="40,0,0,0" VerticalAlignment="Center" />
+    </DataTemplate>
+</ResourceDictionary>

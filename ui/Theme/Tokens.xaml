@@ -1,0 +1,102 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- design-system/tokens.json, colour for colour, then the derived tokens of DESIGN.md 1.5 that are not computed.
+         The only place with literal colours. Theme.cs turns the set of the current theme into brushes whose resource
+         key is the token's name. -->
+
+    <ResourceDictionary x:Key="dark">
+        <Color x:Key="bg">#191919</Color>
+        <Color x:Key="block">#303030</Color>
+        <Color x:Key="block-hover">#3a3a3a</Color>
+        <Color x:Key="popup">#3a3a3a</Color>
+        <Color x:Key="field">#262626</Color>
+        <Color x:Key="separator">#474747</Color>
+        <Color x:Key="border">#7a7a7a</Color>
+        <Color x:Key="text">#f2f2f2</Color>
+        <Color x:Key="text-muted">#ababab</Color>
+        <Color x:Key="text-disabled">#7a7a7a</Color>
+        <Color x:Key="on-accent">#191919</Color>
+        <Color x:Key="focus">#f2f2f2</Color>
+        <Color x:Key="danger">#e6958f</Color>
+        <Color x:Key="success">#8fbf9f</Color>
+        <Color x:Key="warning">#d9be72</Color>
+        <Color x:Key="block-pressed">#474747</Color>
+        <Color x:Key="popup-hover">#474747</Color>
+        <Color x:Key="popup-pressed">#545454</Color>
+        <Color x:Key="track">#474747</Color>
+        <Color x:Key="accent-sandstone">#b5a088</Color>
+        <Color x:Key="accent-dune">#c9b79c</Color>
+        <Color x:Key="accent-mint">#7cc4a8</Color>
+        <Color x:Key="accent-sage">#9dbf9e</Color>
+        <Color x:Key="accent-teal">#6fbfc0</Color>
+        <Color x:Key="accent-sky">#7fb2e0</Color>
+        <Color x:Key="accent-steel">#8fa8d6</Color>
+        <Color x:Key="accent-lavender">#a99bdd</Color>
+        <Color x:Key="accent-mauve">#c59bc9</Color>
+        <Color x:Key="accent-rose">#dd9aa8</Color>
+        <Color x:Key="accent-terracotta">#e0957e</Color>
+        <Color x:Key="accent-apricot">#e0ae7a</Color>
+        <Color x:Key="accent-honey">#d9be72</Color>
+        <Color x:Key="accent-olive">#b5c57a</Color>
+        <Color x:Key="accent-savanna">#b8ae7c</Color>
+        <Color x:Key="accent-sagebrush">#a3ae90</Color>
+        <!-- shadow-popup: 0 8px 24px rgba(0,0,0,0.45) -->
+        <Color x:Key="shadow">#73000000</Color>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="light">
+        <Color x:Key="bg">#ededed</Color>
+        <Color x:Key="block">#ffffff</Color>
+        <Color x:Key="block-hover">#f4f4f4</Color>
+        <Color x:Key="popup">#ffffff</Color>
+        <Color x:Key="field">#f4f4f4</Color>
+        <Color x:Key="separator">#dcdcdc</Color>
+        <Color x:Key="border">#858585</Color>
+        <Color x:Key="text">#191919</Color>
+        <Color x:Key="text-muted">#5c5c5c</Color>
+        <Color x:Key="text-disabled">#9a9a9a</Color>
+        <Color x:Key="on-accent">#ffffff</Color>
+        <Color x:Key="focus">#191919</Color>
+        <Color x:Key="danger">#b3382f</Color>
+        <Color x:Key="success">#26703f</Color>
+        <Color x:Key="warning">#7a5a00</Color>
+        <Color x:Key="block-pressed">#dcdcdc</Color>
+        <Color x:Key="popup-hover">#f4f4f4</Color>
+        <Color x:Key="popup-pressed">#dcdcdc</Color>
+        <Color x:Key="track">#bdbdbd</Color>
+        <Color x:Key="accent-sandstone">#7d6448</Color>
+        <Color x:Key="accent-dune">#7d633e</Color>
+        <Color x:Key="accent-mint">#2e7459</Color>
+        <Color x:Key="accent-sage">#467347</Color>
+        <Color x:Key="accent-teal">#2c7374</Color>
+        <Color x:Key="accent-sky">#1f6baf</Color>
+        <Color x:Key="accent-steel">#3866ba</Color>
+        <Color x:Key="accent-lavender">#6d52cf</Color>
+        <Color x:Key="accent-mauve">#944c9b</Color>
+        <Color x:Key="accent-rose">#be3451</Color>
+        <Color x:Key="accent-terracotta">#b5421f</Color>
+        <Color x:Key="accent-apricot">#985a19</Color>
+        <Color x:Key="accent-honey">#7f641a</Color>
+        <Color x:Key="accent-olive">#606f2a</Color>
+        <Color x:Key="accent-savanna">#726938</Color>
+        <Color x:Key="accent-sagebrush">#616d4c</Color>
+        <!-- shadow-popup: 0 8px 24px rgba(0,0,0,0.16) -->
+        <Color x:Key="shadow">#29000000</Color>
+    </ResourceDictionary>
+
+    <!-- The same in both themes. -->
+    <ResourceDictionary x:Key="shared">
+        <Color x:Key="knob">#ffffff</Color>
+        <Color x:Key="sandstone-deep">#8a7762</Color>
+        <Color x:Key="tile-sand">#b5a088</Color>
+        <Color x:Key="tile-sage">#9dbf9e</Color>
+        <Color x:Key="tile-sky">#7fb2e0</Color>
+        <Color x:Key="tile-lavender">#a99bdd</Color>
+        <Color x:Key="tile-rose">#dd9aa8</Color>
+        <Color x:Key="tile-honey">#d9be72</Color>
+        <Color x:Key="on-tile">#191919</Color>
+        <!-- Derived: the video area and its surround stay black in both themes; what dims a window behind a question. -->
+        <Color x:Key="video">#000000</Color>
+        <Color x:Key="scrim">#66000000</Color>
+    </ResourceDictionary>
+</ResourceDictionary>

@@ -1,0 +1,19 @@
+# Local tools and build output
+tools/
+dist/
+**/bin/
+**/obj/
+**/out/
+**/shots/
+**/tmp/
+# No videos, pictures or logs in this repository
+*.mov
+*.MOV
+*.mp4
+*.mkv
+*.webm
+*.avi
+*.png
+*.jpg
+*.log
+*.otf

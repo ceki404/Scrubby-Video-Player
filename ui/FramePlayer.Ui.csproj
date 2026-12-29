@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FramePlayer.Ui</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\core\FramePlayer.Core.csproj" />
+    <!-- Roboto, the only fonts of the app: loaded from <app folder>\fonts at run time, never from Windows; copied to the
+         output of every program that uses the kit. -->
+    <None Include="..\fonts\Roboto-*.ttf" Link="fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="FramePlayer.Ui.Gallery" />
+    <InternalsVisibleTo Include="Scrubby" /> <!-- its app test looks inside the controls -->
+  </ItemGroup>
+</Project>
