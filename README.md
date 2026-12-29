@@ -55,7 +55,7 @@ dotnet build app\FramePlayer.csproj -t:Package -c Release -r win-x64 --self-cont
 
 The projects and code namespaces are still called FramePlayer, the app's working name.
 
-`core.tests`, `ui.gallery` and `app\Testing` hold the checks used while building the app. Many of them need test videos that are not part of this repository.
+`core.tests`, `ui.gallery` and `app\Testing` hold the checks used while building the app. Many of them need test videos: `make-testclips.cmd` generates them (test patterns and tones, about 600 MB, NVIDIA graphics card needed). A few checks also want a 4K 120 fps HDR clip from a phone, named in the environment variable `SCRUBBY_TEST_CLIP`.
 
 ## Licence
 

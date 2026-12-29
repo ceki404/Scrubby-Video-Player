@@ -118,7 +118,7 @@ static class AppTestRunner
     static void Engine()
     {
         Print("== engine");
-        string tagged = Path.Combine(Root, "proof", "out", "test_4k60_hlg_tagged.mov");
+        string tagged = Path.Combine(Root, "testclips", "test_4k60_hlg.mov");
         foreach (var (test, video) in new[] { ("--selftest", RealClip), ("--selftest", tagged), ("--playtest", RealClip) })
         {
             string report = Path.Combine(Out, $"engine{test[1..]}-{Path.GetFileNameWithoutExtension(video)}.txt");

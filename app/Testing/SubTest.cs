@@ -563,7 +563,7 @@ sealed class SubTest(BareWindow window, TestHooks test)
             test.Line("  NOT VERIFIED: the monitor is not in HDR mode, so the window is drawn in standard colours.");
             return;
         }
-        string hdrClip = Path.GetFullPath(Path.Combine(_material, "..", "..", "proof", "out", "test_4k60_hlg_tagged.mov"));
+        string hdrClip = Path.GetFullPath(Path.Combine(_material, "..", "test_4k60_hlg.mov"));
         foreach (string video in new[] { Material("dark.mp4"), Material("sub60.mp4"), hdrClip }.Where(File.Exists))
         {
             Open(video);
