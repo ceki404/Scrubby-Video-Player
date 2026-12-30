@@ -104,7 +104,7 @@ public sealed class MorePopup
     private CustomPopupPlacement[] Place(Size popup, Size target, Point offset)
     {
         double scale = _button is null ? 1 : VisualTreeHelper.GetDpi(_button).DpiScaleX;
-        double barTop = _button != null && _bar != null && _bar.IsAncestorOf(_button) ? _bar.TranslatePoint(new Point(0, 0), _button).Y * scale : 0;
+        double barTop = _button != null && _bar != null && _bar.IsAncestorOf(_button) ? -_button.TransformToAncestor(_bar).Transform(new Point()).Y * scale : 0; // in the bar's units: the button may be scaled
         var above = new Point(target.Width - popup.Width + Metrics.ShadowRoom.Right * scale, barTop - Gap * scale - popup.Height + Metrics.ShadowRoom.Bottom * scale);
         return [new CustomPopupPlacement(above, PopupPrimaryAxis.Horizontal)];
     }

@@ -17,14 +17,18 @@ public sealed class SettingsWindow : Window
 {
     public const string WindowTitle = "Scrubby settings";
 
+    /// <summary>The pages one level under a section.</summary>
+    private enum Page { None, BarSetup, Workspaces }
+
     private readonly SettingsContext _context;
     private readonly SettingsStore _settings;
-    private readonly Grid _root = new();
+    private readonly Grid _root = new(), _shell = new() { Margin = new Thickness(Metrics.Space5) };
     private readonly TextBlock _heading = SettingsParts.Text("Settings", "title-lg");
-    private readonly StackPanel _barHeading = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _pageHeading = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly SectionList _list;
     private readonly Grid _column = new();
     private readonly ThinScrollViewer _scroll = new();
+    private readonly TextBlock _pageTitle = SettingsParts.Text("", "title");
     private readonly TextBlock _title = SettingsParts.Text("", "title");
     private readonly Border _body = new();
     private readonly Border _footer = new();
@@ -32,25 +36,30 @@ public sealed class SettingsWindow : Window
     private readonly Dictionary<SettingsSection, SectionView> _views = [];
     private readonly List<(Row Row, SettingLine Line)> _resultRows = [];
     private SettingsSection _section;
-    private bool _barOpen, _placed, _closeNow, _refreshQueued;
+    private Page _page;
+    private bool _placed, _closeNow, _refreshQueued;
     private Question? _question;
     private RevealRing? _ring;
     private (AppTheme, Accent) _look;
+    private int _textSize;
+    private double _frameWidth, _workWidth = double.PositiveInfinity;
 
     /// <param name="chooseFolder">Folder dialog: gets the current folder, returns the chosen one or null. Default: Windows'.</param>
     /// <param name="showFolder">Opens a folder in File Explorer. Default: Windows'.</param>
     /// <param name="performance">What the Performance section shows and does; null = a PC about which nothing is known.</param>
+    /// <param name="workspaces">The workspaces to set up in Saving; null leaves them out.</param>
     public SettingsWindow(SettingsStore settings, KeyBindings bindings, Func<string?, string?>? chooseFolder = null, Action<string>? showFolder = null,
-        IPerformanceSource? performance = null)
+        IPerformanceSource? performance = null, WorkspaceStore? workspaces = null)
     {
         _settings = settings;
         _context = new SettingsContext(settings, bindings, chooseFolder ?? WindowsShell.ChooseFolder, showFolder ?? WindowsShell.ShowFolder,
-            performance ?? new NoPerformance()) { OpenBarSetup = OpenBarSetup };
+            performance ?? new NoPerformance()) { OpenBarSetup = OpenBarSetup, Workspaces = workspaces, OpenWorkspaces = OpenWorkspaces };
         _section = settings.Current.LastSettingsSection;
         _look = (settings.Current.Theme, settings.Current.Accent);
+        _textSize = settings.Current.TextSize;
 
         Title = WindowTitle;
-        (Width, Height) = (Metrics.SettingsWidth, Metrics.SettingsHeight);
+        Height = Metrics.SettingsHeight;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
@@ -60,21 +69,20 @@ public sealed class SettingsWindow : Window
         // Header.
         _heading.Margin = new Thickness(Metrics.Space4, 0, 0, 0);
         _heading.VerticalAlignment = VerticalAlignment.Center;
-        BackButton = new IconButton { Icon = "chevron-left", Label = "Back to Appearance" };
-        BackButton.Click += (_, _) => CloseBarSetup();
-        var barTitle = SettingsParts.Text(SettingsIndex.BarSetupTitle, "title");
-        barTitle.Margin = new Thickness(Metrics.Space2, 0, 0, 0);
-        barTitle.VerticalAlignment = VerticalAlignment.Center;
-        _barHeading.Children.Add(BackButton);
-        _barHeading.Children.Add(barTitle);
-        Search = new SearchField { Width = Metrics.BlockMaxWidth, VerticalAlignment = VerticalAlignment.Center };
+        BackButton = new IconButton { Icon = "chevron-left" };
+        BackButton.Click += (_, _) => ClosePage();
+        _pageTitle.Margin = new Thickness(Metrics.Space2, 0, 0, 0);
+        _pageTitle.VerticalAlignment = VerticalAlignment.Center;
+        _pageHeading.Children.Add(BackButton);
+        _pageHeading.Children.Add(_pageTitle);
+        Search = new SearchField { VerticalAlignment = VerticalAlignment.Center };
         Search.TextChanged += (_, _) => ShowView();
         Search.Box.PreviewKeyDown += OnSearchKey;
 
         // Body.
         _list = new SectionList(section => Open(section));
         _title.Margin = new Thickness(Metrics.Space4, 0, 0, Metrics.Space4);
-        _scroll.Content = new StackPanel { Width = Metrics.BlockMaxWidth, HorizontalAlignment = HorizontalAlignment.Left, Children = { _title, _body } };
+        _scroll.Content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, Children = { _title, _body } };
         _footer.SetResourceReference(Border.BackgroundProperty, "bg");
         _column.RowDefinitions.Add(new RowDefinition());
         _column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -84,21 +92,30 @@ public sealed class SettingsWindow : Window
         BarPage = new BarSetupPage(_context);
         BarPage.PreviewChanged += (_, _) => BarPreviewChanged?.Invoke(this, EventArgs.Empty);
 
-        var shell = new Grid { Margin = new Thickness(Metrics.Space5) };
-        foreach (double width in new[] { 240, Metrics.Space5, Metrics.BlockMaxWidth }) shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
-        shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
-        shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Metrics.Space5) });
-        shell.RowDefinitions.Add(new RowDefinition());
+        if (workspaces != null)
+        {
+            WorkspacesPage = new WorkspacesPage(_context);
+            WorkspacesPage.HeadingChanged += (_, _) => { if (_page == Page.Workspaces && !IsSearching) _title.Text = WorkspacesPage.Heading; };
+            WorkspacesPage.DeleteAsked += (_, _) => AskToDelete(WorkspacesPage);
+        }
+
+        for (int i = 0; i < 3; i++) _shell.ColumnDefinitions.Add(new ColumnDefinition());
+        _shell.ColumnDefinitions[1].Width = new GridLength(Metrics.Space5);
+        _shell.RowDefinitions.Add(new RowDefinition());
+        _shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Metrics.Space5) });
+        _shell.RowDefinitions.Add(new RowDefinition());
+        FitWidth();
         // In the order of the Tab key: search field, section list, content, footer.
-        Place(shell, Search, 0, 2);
-        Place(shell, _heading, 0, 0);
-        Place(shell, _barHeading, 0, 0);
-        Place(shell, _list, 2, 0);
-        Place(shell, _column, 2, 2);
-        Place(shell, BarPage, 2, 0);
+        Place(_shell, Search, 0, 2);
+        Place(_shell, _heading, 0, 0);
+        Place(_shell, _pageHeading, 0, 0);
+        Place(_shell, _list, 2, 0);
+        if (WorkspacesPage != null) Place(_shell, WorkspacesPage.List, 2, 0);
+        Place(_shell, _column, 2, 2);
+        Place(_shell, BarPage, 2, 0);
         Grid.SetColumnSpan(BarPage, 3);
         _list.VerticalAlignment = VerticalAlignment.Top;
-        _root.Children.Add(shell);
+        _root.Children.Add(_shell);
         Content = _root;
 
         ShowView();
@@ -106,6 +123,7 @@ public sealed class SettingsWindow : Window
 
         settings.Changed += OnChanged;
         bindings.Changed += OnChanged;
+        if (workspaces != null) workspaces.Changed += OnChanged;
         _context.Performance.Changed += OnChanged;
         SourceInitialized += (_, _) =>
         {
@@ -116,12 +134,17 @@ public sealed class SettingsWindow : Window
         {
             if (_placed && PlaceAt is null && WindowState == WindowState.Normal) _settings.Update(s => s with { SettingsWindow = new WindowPoint(Left, Top) });
         };
-        Activated += (_, _) => { foreach (var view in _views.Values) view.OnWindowActivated(); };
+        Activated += (_, _) =>
+        {
+            foreach (var view in _views.Values) view.OnWindowActivated();
+            if (_page == Page.Workspaces) WorkspacesPage?.OnWindowActivated();
+        };
         Deactivated += (_, _) => { foreach (var view in _views.Values) view.OnWindowDeactivated(); };
         Closed += (_, _) =>
         {
             settings.Changed -= OnChanged;
             bindings.Changed -= OnChanged;
+            if (workspaces != null) workspaces.Changed -= OnChanged;
             _context.Performance.Changed -= OnChanged;
             foreach (var view in _views.Values) view.OnClosed();
         };
@@ -136,7 +159,10 @@ public sealed class SettingsWindow : Window
     public SettingsSection Section => _section;
 
     /// <summary>The Control bar setup page is open (it may be hidden behind search results).</summary>
-    public bool IsBarSetupOpen => _barOpen;
+    public bool IsBarSetupOpen => _page == Page.BarSetup;
+
+    /// <summary>The page of the workspaces is open (it may be hidden behind search results).</summary>
+    public bool IsWorkspacesOpen => _page == Page.Workspaces;
 
     /// <summary>
     /// The slot of the preview card in Control bar setup: the real controls bar, laid out by its owner at a width of
@@ -166,11 +192,12 @@ public sealed class SettingsWindow : Window
     internal SearchField Search { get; }
     internal IconButton BackButton { get; }
     internal BarSetupPage BarPage { get; }
+    internal WorkspacesPage? WorkspacesPage { get; }
     internal IReadOnlyList<SectionRow> SectionRows => _list.SectionRows;
     internal IReadOnlyList<(Row Row, SettingLine Line)> ResultRows => _resultRows;
     internal ThinScrollViewer ScrollArea => _scroll;
     internal Question? OpenQuestion => _question;
-    internal string ShownTitle => _barOpen && !IsSearching ? SettingsIndex.BarSetupTitle : _title.Text;
+    internal string ShownTitle => _page != Page.None && !IsSearching ? _pageTitle.Text : _title.Text;
     internal string? NothingFound => _results.Children.Count == 1 && _results.Children[0] is TextBlock text ? text.Text : null;
     internal bool IsSearching => Search.Text.Trim().Length > 0;
     /// <summary>The element the last opened search result led to; null once the ring is gone.</summary>
@@ -179,10 +206,16 @@ public sealed class SettingsWindow : Window
     private KeysSection? Keys => _views.GetValueOrDefault(SettingsSection.KeyboardShortcuts) as KeysSection;
 
     /// <summary>Shows a section, as a click in the list does: with unsaved key changes it asks first.</summary>
-    public void Open(SettingsSection section) => Leave(() => Go(section, false));
+    public void Open(SettingsSection section) => Leave(() => Go(section, Page.None));
 
     /// <summary>Shows the Control bar setup page of Appearance.</summary>
-    public void OpenBarSetup() => Leave(() => Go(SettingsSection.Appearance, true));
+    public void OpenBarSetup() => Leave(() => Go(SettingsSection.Appearance, Page.BarSetup));
+
+    /// <summary>Shows the page of the workspaces under Saving; nothing without workspaces.</summary>
+    public void OpenWorkspaces()
+    {
+        if (WorkspacesPage != null) Leave(() => Go(SettingsSection.Saving, Page.Workspaces));
+    }
 
     /// <summary>Closes without the question about unsaved key changes; they are dropped.</summary>
     public void CloseNow()
@@ -212,16 +245,29 @@ public sealed class SettingsWindow : Window
     /// <summary>What a click on a search result does.</summary>
     internal void OpenResult(SettingLine line) => Leave(() =>
     {
-        Go(line.Section, line.BarPart != null);
+        Go(line.Section, line.BarPart != null ? Page.BarSetup : Page.None);
         Reveal(line);
     });
 
-    internal void CloseBarSetup()
+    /// <summary>Back from the page to its section, with the focus on the row that opens it.</summary>
+    internal void ClosePage()
     {
-        if (!_barOpen) return;
-        _barOpen = false;
+        if (_page == Page.None) return;
+        bool bar = _page == Page.BarSetup;
+        _page = Page.None;
         ShowView();
-        (View(SettingsSection.Appearance).Target(SettingsIndex.Line(SettingId.BarSetup))?.Element ?? _list.Chosen)?.Focus();
+        if (!bar) UpdateLayout(); // the section takes the page's place in the column
+        (bar ? View(SettingsSection.Appearance).Target(SettingsIndex.Line(SettingId.BarSetup))?.Element ?? _list.Chosen : ((SavingSection)View(SettingsSection.Saving)).SetUp)?.Focus();
+    }
+
+    private void AskToDelete(WorkspacesPage page)
+    {
+        if (_question != null) return;
+        _question = Question.Ask(_root, $"Delete “{page.Heading}”?", WorkspacesPage.DeleteText, "Keep", "Delete", answer =>
+        {
+            _question = null;
+            if (answer == QuestionAnswer.Other) page.Delete();
+        });
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -238,7 +284,7 @@ public sealed class SettingsWindow : Window
         {
             e.Handled = true;
             if (Search.Text.Length > 0) Search.Clear();
-            else if (_barOpen) CloseBarSetup();
+            else if (_page != Page.None) ClosePage();
             else Close();
         }
     }
@@ -277,17 +323,23 @@ public sealed class SettingsWindow : Window
             });
     }
 
-    private void Go(SettingsSection section, bool barPage)
+    private void Go(SettingsSection section, Page page)
     {
         HideRing();
         if (section != _section && _views.TryGetValue(_section, out var old)) old.OnLeft();
-        bool moved = section != _section || barPage != _barOpen || IsSearching;
-        (_section, _barOpen) = (section, barPage);
+        bool moved = section != _section || page != _page || IsSearching;
+        (_section, _page) = (section, page);
         if (_settings.Current.LastSettingsSection != section) _settings.Update(s => s with { LastSettingsSection = section });
         if (Search.Text.Length > 0) Search.Clear(); // shows the view
         else ShowView();
         if (moved) _scroll.ScrollToVerticalOffset(0);
-        if (barPage && !BarPage.IsKeyboardFocusWithin)
+        if (page == Page.Workspaces)
+        {
+            WorkspacesPage!.OnWindowActivated(); // looks for its folders
+            UpdateLayout();
+            WorkspacesPage.FocusSelected();
+        }
+        if (page == Page.BarSetup && !BarPage.IsKeyboardFocusWithin)
         {
             UpdateLayout(); // shown for the first time, its switches exist only once it is laid out
             BarPage.FocusFirst();
@@ -296,14 +348,22 @@ public sealed class SettingsWindow : Window
 
     private void ShowView()
     {
-        bool searching = IsSearching, bar = _barOpen && !searching;
-        _heading.Visibility = _list.Visibility = _column.Visibility = bar ? Visibility.Collapsed : Visibility.Visible;
-        _barHeading.Visibility = BarPage.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
+        bool searching = IsSearching;
+        var page = searching ? Page.None : _page;
+        bool bar = page == Page.BarSetup;
+        static Visibility If(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+        _heading.Visibility = _list.Visibility = If(page == Page.None);
+        _pageHeading.Visibility = If(page != Page.None);
+        _pageTitle.Text = bar ? SettingsIndex.BarSetupTitle : WorkspacesPage.PageTitle;
+        BackButton.Label = "Back to " + SettingsIndex.Title(bar ? SettingsSection.Appearance : SettingsSection.Saving);
+        BarPage.Visibility = If(bar);
+        _column.Visibility = If(!bar);
+        if (WorkspacesPage != null) WorkspacesPage.List.Visibility = If(page == Page.Workspaces);
         BarPage.IsShown = bar;
         if (bar) return;
 
-        var view = searching ? null : View(_section);
-        _title.Text = searching ? "Results" : SettingsIndex.Title(_section);
+        var view = searching ? null : page == Page.Workspaces ? WorkspacesPage : View(_section);
+        _title.Text = searching ? "Results" : page == Page.Workspaces ? WorkspacesPage!.Heading : SettingsIndex.Title(_section);
         _body.Child = searching ? _results : view;
         _footer.Child = view?.Footer;
         // Without a footer the column scrolls down to the window's edge; the thumb sits 8 right of the column.
@@ -357,12 +417,17 @@ public sealed class SettingsWindow : Window
         {
             SettingId.SkipBack => SettingsText.Seconds(s.SkipBackSeconds),
             SettingId.SkipForward => SettingsText.Seconds(s.SkipForwardSeconds),
+            SettingId.BarSetupLink => SettingsText.BarCount(s.Bar),
             SettingId.SubtitlesByDefault => SettingsText.OnOff(s.SubtitlesByDefault),
             SettingId.SmartReset => SettingsText.OnOff(s.SmartReset),
             SettingId.ViewInHdr => SettingsText.OnOff(s.ViewInHdr),
             SettingId.Theme => SettingsText.Theme(s.Theme),
             SettingId.Accent => Theme.AccentLabel(SettingsText.AccentKey(s.Accent)),
+            SettingId.TextSize => SettingsText.Size(s.TextSize),
+            SettingId.BarSize => SettingsText.Size((int)Math.Round(s.BarSize)),
+            SettingId.ReadoutsFollowBar => SettingsText.OnOff(s.ReadoutsFollowBar),
             SettingId.BarSetup => SettingsText.BarCount(s.Bar),
+            SettingId.TimelineLabel => SettingsText.Label(s.TimelineLabel),
             SettingId.TagCount => s.Tags.Count.ToString(),
             SettingId.GraphicsCard => performance.CardName,
             SettingId.BufferSize => SettingsText.Gb(PerformanceSection.CurrentGb(s, performance)),
@@ -371,6 +436,7 @@ public sealed class SettingsWindow : Window
             SettingId.PicturesFolder => s.PicturesFolder,
             SettingId.HdrFolder => s.HdrFolder,
             SettingId.ClipsFolder => s.ClipsFolder,
+            SettingId.Workspaces => SettingsText.OnOff(s.WorkspacesOn),
             SettingId.Shortcut => SettingsText.Key(KeyOf(line.Action!.Value)),
             SettingId.FastScrub => string.Join(", ", new[] { KeyOf(PlayerAction.PreviousFrame), KeyOf(PlayerAction.NextFrame) }.OfType<KeyCombo>().Select(k => k.WithCtrl.ToString())),
             SettingId.About => "Version " + AppInfo.Version,
@@ -445,9 +511,32 @@ public sealed class SettingsWindow : Window
             _look = (s.Theme, s.Accent);
             Theme.Apply(s.Theme == AppTheme.Light ? ThemeKind.Light : ThemeKind.Dark, SettingsText.AccentKey(s.Accent));
         }
+        if (s.TextSize != _textSize)
+        {
+            _textSize = s.TextSize;
+            Theme.SetTextSize(_textSize);
+            FitWidth();
+            if (_placed && PlaceAt is null && WorkArea(MonitorFromWindow(new WindowInteropHelper(this).Handle, 2), VisualTreeHelper.GetDpi(this).DpiScaleX) is { } work)
+                Left = Math.Round(Math.Max(Math.Min(Left, work.Right - Width), work.Left));
+        }
         BarPage.Refresh();
         if (IsSearching) ShowResults();
-        else if (!_barOpen) View(_section).Refresh();
+        else if (_page == Page.Workspaces) WorkspacesPage!.Refresh();
+        else if (_page == Page.None) View(_section).Refresh();
+    }
+
+    /// <summary>The columns are 240 and 440 wide, wider with bigger text as far as the screen has room; the window follows them.</summary>
+    private void FitWidth()
+    {
+        const double list = 240, blocks = Metrics.BlockMaxWidth, around = Metrics.SettingsWidth - list - blocks;
+        double grown = Math.Min(Math.Max(Theme.TextScale, 1), Math.Max((_workWidth - _frameWidth - around) / (list + blocks), 1));
+        double left = Math.Round(list * grown), right = Math.Round(blocks * grown);
+        _shell.ColumnDefinitions[0].Width = new GridLength(left);
+        _shell.ColumnDefinitions[2].Width = new GridLength(right);
+        _shell.RowDefinitions[0].Height = new GridLength(40 + Math.Max((double)Theme.Resource("line-34") - 34, 0));
+        Search.Width = ((FrameworkElement)_scroll.Content).Width = right;
+        BarPage.SetWidths(left, right);
+        Width = left + right + around + _frameWidth;
     }
 
     private static void Place(Grid grid, UIElement element, int row, int column)
@@ -472,12 +561,13 @@ public sealed class SettingsWindow : Window
         area ??= WorkArea(MonitorFromWindow(owner is null ? handle : new WindowInteropHelper(owner).Handle, 2), scale) ?? SystemParameters.WorkArea;
 
         // The sizes of DESIGN.md are those of the content; the title bar and frame come on top.
-        double frameWidth = 0, frameHeight = 0;
+        double frameHeight = 0;
         if (GetWindowRect(handle, out var outer) && GetClientRect(handle, out var inner))
-            (frameWidth, frameHeight) = ((outer.Right - outer.Left - inner.Right) / scale, (outer.Bottom - outer.Top - inner.Bottom) / scale);
+            (_frameWidth, frameHeight) = ((outer.Right - outer.Left - inner.Right) / scale, (outer.Bottom - outer.Top - inner.Bottom) / scale);
         var work = area.Value;
         double full = Metrics.SettingsHeight + frameHeight;
-        Width = Metrics.SettingsWidth + frameWidth;
+        _workWidth = work.Width;
+        FitWidth();
         Height = work.Height < full ? work.Height - 40 : full;
         var middle = owner is { WindowState: WindowState.Normal }
             ? new Rect(owner.Left, owner.Top, owner.ActualWidth, owner.ActualHeight)
@@ -521,23 +611,28 @@ public sealed class SettingsWindow : Window
 }
 
 /// <summary>One row of the section list.</summary>
-internal sealed class SectionRow : Row
+internal sealed class SectionRow : ChosenRow
 {
-    private StateFill? _fill;
-    private bool _chosen;
-
     public SectionRow(SettingsSection section, string tile, string icon)
     {
         Section = section;
-        SetResourceReference(StyleProperty, "row"); // a style is found by the exact class
         Title = SettingsIndex.Title(section);
         (Tile, Icon) = (tile, icon);
         ShowsChevron = IsClickable = true;
     }
 
     public SettingsSection Section { get; }
+}
 
-    /// <summary>The section shown: fill "block-hover", label in "body-strong".</summary>
+/// <summary>A row of a list in the left column: the chosen one says what stands in the right column.</summary>
+internal class ChosenRow : Row
+{
+    private StateFill? _fill;
+    private bool _chosen;
+
+    public ChosenRow() => SetResourceReference(StyleProperty, "row"); // a style is found by the exact class
+
+    /// <summary>The one shown: fill "block-hover", label in "body-strong".</summary>
     public bool IsChosen
     {
         get => _chosen;

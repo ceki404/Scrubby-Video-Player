@@ -48,7 +48,7 @@ public sealed class Stepper : StackPanel
     /// <summary>The value as shown: "+150 ms", "3".</summary>
     public string Value { get => _value.Text; set => _value.Text = value; }
     /// <summary>The width of the value's box: 72 for the subtitle delay, 28 for the number of tags.</summary>
-    public double ValueWidth { get => _value.Width; set => _value.Width = value; }
+    public double ValueWidth { get => _value.MinWidth; set => _value.MinWidth = value; }
     /// <summary>False at the lower limit: the minus button is disabled.</summary>
     public bool CanStepDown { get => Minus.IsEnabled; set => Minus.IsEnabled = value; }
     public bool CanStepUp { get => Plus.IsEnabled; set => Plus.IsEnabled = value; }
@@ -169,7 +169,7 @@ public sealed class Question : Grid
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, Metrics.Space5, 0, 0), Children = { OtherButton, PrimaryButton } };
         Frame = new PopupFrame
         {
-            Width = 360 + Metrics.ShadowRoom.Left + Metrics.ShadowRoom.Right, Padding = new Thickness(Metrics.Space5),
+            Width = Math.Round(360 * Math.Max(Theme.TextScale, 1)) + Metrics.ShadowRoom.Left + Metrics.ShadowRoom.Right, Padding = new Thickness(Metrics.Space5),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Content = new StackPanel { Children = { heading, sentence, buttons } },
         };

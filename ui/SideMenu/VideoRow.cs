@@ -17,7 +17,7 @@ public sealed class RowModel(string key) : INotifyPropertyChanged
     private static readonly IReadOnlyList<TagDefinition> NoTags = [];
 
     private string _path = "", _title = "", _secondLine = "", _duration = "", _count = "";
-    private bool _isOpen, _isMissing, _isPlaying, _isExpanded, _isFirst;
+    private bool _isOpen, _isMissing, _isPlaying, _isExpanded, _isFirst, _hasNote;
     private IReadOnlyList<TagDefinition> _tags = NoTags;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -30,12 +30,16 @@ public sealed class RowModel(string key) : INotifyPropertyChanged
     /// <summary>The entry's ID in its playlist; null for other rows.</summary>
     public string? VideoId { get; init; }
 
-    public string Path { get => _path; set { if (Set(ref _path, value, nameof(Path))) Notify(nameof(Name), nameof(SpokenName), nameof(RowTip)); } }
+    public string Path { get => _path; set { if (Set(ref _path, value, nameof(Path))) Notify(nameof(Name), nameof(Location), nameof(SpokenName), nameof(RowTip)); } }
     /// <summary>The name of a playlist, or the text of a note.</summary>
     public string Title { get => _title; set { if (Set(ref _title, value, nameof(Title))) Notify(nameof(Name), nameof(SpokenName)); } }
     public string Name => Kind == RowKind.Video ? System.IO.Path.GetFileName(_path) : _title;
-    /// <summary>Shelf only: the folder's name, or "Missing".</summary>
-    public string SecondLine { get => _secondLine; set => Set(ref _secondLine, value, nameof(SecondLine)); }
+    /// <summary>Shelf and playlists: the user's note, else the folder; "Missing" for a missing video.</summary>
+    public string SecondLine { get => _secondLine; set { if (Set(ref _secondLine, value, nameof(SecondLine))) Notify(nameof(SpokenName)); } }
+    /// <summary>The second line is the user's note: the row grows under the pointer to show the folder too.</summary>
+    public bool HasNote { get => _hasNote; set { if (Set(ref _hasNote, value, nameof(HasNote))) Notify(nameof(SpokenName)); } }
+    /// <summary>The full path of the video's folder.</summary>
+    public string Location => System.IO.Path.GetDirectoryName(_path) ?? "";
     public string Duration { get => _duration; set => Set(ref _duration, value, nameof(Duration)); }
     /// <summary>Playlists only: how many videos it holds.</summary>
     public string Count { get => _count; set { if (Set(ref _count, value, nameof(Count))) Notify(nameof(SpokenName)); } }
@@ -67,7 +71,7 @@ public sealed class RowModel(string key) : INotifyPropertyChanged
     {
         RowKind.Playlist => $"{Name}, playlist, {(_count.Length == 0 ? "0" : _count)} videos",
         RowKind.Note => Name,
-        _ => Name + (_isMissing ? ", Missing" : "") + (_tags.Count == 0 ? "" : ", " + string.Join(", ", _tags.Select(t => t.Name))),
+        _ => Name + (_isMissing ? ", Missing" : "") + (_hasNote ? ", " + _secondLine : "") + (_tags.Count == 0 ? "" : ", " + string.Join(", ", _tags.Select(t => t.Name))),
     };
 
     /// <summary>A missing video shows where it was last seen.</summary>
@@ -102,7 +106,65 @@ public sealed class VideoRow : ListBoxItem
     public static readonly DependencyProperty IsPressedProperty =
         DependencyProperty.Register(nameof(IsPressed), typeof(bool), typeof(VideoRow), new PropertyMetadata(false));
 
+    /// <summary>The third line, with the folder, is shown.</summary>
+    public static readonly DependencyProperty IsGrownProperty =
+        DependencyProperty.Register(nameof(IsGrown), typeof(bool), typeof(VideoRow), new PropertyMetadata(false));
+
     private EllipsisText? _name;
+    private bool _isTyping;
+
+    public bool IsGrown { get => (bool)GetValue(IsGrownProperty); private set => SetValue(IsGrownProperty, value); }
+    /// <summary>A video has a second line here.</summary>
+    internal bool TwoLines { get; init; }
+    /// <summary>The field for its note is open, below the two lines.</summary>
+    internal bool IsTyping
+    {
+        set
+        {
+            _isTyping = value;
+            FitHeight();
+        }
+    }
+
+    private bool WantsToGrow => !_isTyping && Model is { HasNote: true } && (IsMouseOver || IsKeyboardFocused);
+    private double RestHeight => Size(TwoLines && Model is { Kind: RowKind.Video } ? "video-row-h" : "row-h-dense");
+    private static double Size(string token) => (double)Theme.Resource(token);
+
+    /// <summary>The height for what the row shows, at once.</summary>
+    internal void FitHeight()
+    {
+        Motion.Stop(this, HeightProperty); // a recycled row may still be moving
+        IsGrown = WantsToGrow;
+        Height = RestHeight + (_isTyping ? Size("small-button-h") + Metrics.Space2 : IsGrown ? Size("line-18") : 0);
+    }
+
+    /// <summary>With a note, the row under the pointer or with the ring grows by a line for the folder. Nothing moves while a step key is held.</summary>
+    private void Grow()
+    {
+        if (Motion.PutOff(Grow)) return;
+        bool grow = WantsToGrow;
+        if (_isTyping || grow == IsGrown && !Motion.IsRunning(this, HeightProperty)) return;
+        if (grow) IsGrown = true;
+        Motion.To(this, HeightProperty, RestHeight + (grow ? Size("line-18") : 0), Motion.FadeMs, () => IsGrown = grow);
+    }
+
+    protected override void OnMouseEnter(MouseEventArgs e)
+    {
+        base.OnMouseEnter(e);
+        if (Model is { HasNote: true }) Grow();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (IsGrown) Grow();
+    }
+
+    protected override void OnIsKeyboardFocusedChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnIsKeyboardFocusedChanged(e);
+        if (IsGrown || Model is { HasNote: true }) Grow();
+    }
 
     public bool IsPressed { get => (bool)GetValue(IsPressedProperty); private set => SetValue(IsPressedProperty, value); }
     public RowModel? Model => DataContext as RowModel;
@@ -147,18 +209,22 @@ public sealed class VideoRow : ListBoxItem
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e) => e.Handled = true;
 
     /// <summary>
-    /// The row's tooltip: where a missing video was last seen, else the full name while it is shortened. It belongs to
+    /// The row's tooltip: where a missing video was last seen, else the full name while it is shortened, or the full
+    /// path while its folder is. It belongs to
     /// the row, not to the text, so that it also shows when the ring lands on the row.
     /// </summary>
     protected override Size ArrangeOverride(Size arrangeBounds)
     {
         var size = base.ArrangeOverride(arrangeBounds);
-        string? tip = Model is not { } model ? null : model.RowTip ?? (NameText is { IsShortened: true } ? model.Name : null);
+        string? tip = Model is not { } model ? null : model.RowTip ?? (FolderIsShortened(model) ? model.Path : NameText is { IsShortened: true } ? model.Name : null);
         // Once made, the tooltip is kept and only switched off: making it again would add its handlers again.
         if (tip != null && Tip.GetText(this) != tip) Tip.SetText(this, tip);
         if (ToolTip != null) ToolTipService.SetIsEnabled(this, tip != null);
         return size;
     }
+
+    private bool FolderIsShortened(RowModel model) => TwoLines && model.Kind == RowKind.Video
+        && (model.HasNote ? IsGrown && Part<EllipsisText>("Where") is { IsShortened: true } : Part<EllipsisText>("Second") is { IsShortened: true });
 
     private static T? Find<T>(DependencyObject root, string name) where T : FrameworkElement
     {
@@ -179,9 +245,23 @@ public sealed class VideoRow : ListBoxItem
 public sealed class VideoListBox : ListBox
 {
     private readonly Queue<VideoRow> _bare = new();
+    private readonly List<VideoRow> _made = []; // about as many as fit into the view: they are used again
     private bool _menuOpen, _focusing;
 
-    public VideoListBox() => ContextMenuOpening += OnContextMenuOpening;
+    private static readonly DependencyProperty TextScaleProperty = DependencyProperty.Register("TextScale", typeof(double), typeof(VideoListBox),
+        new PropertyMetadata(1.0, (d, _) => ((VideoListBox)d).FitRows()));
+
+    public VideoListBox()
+    {
+        ContextMenuOpening += OnContextMenuOpening;
+        SetResourceReference(TextScaleProperty, "text-scale");
+    }
+
+    /// <summary>After another text size, or notes that came or went: the rows get their new height at once.</summary>
+    internal void FitRows()
+    {
+        foreach (var row in _made) row.FitHeight();
+    }
 
     /// <summary>
     /// A new row costs over a millisecond, and a list has up to fifty in view: all at once, a step key would have to wait
@@ -200,7 +280,8 @@ public sealed class VideoListBox : ListBox
     /// <summary>A key of its own on the row with the ring: Delete, F2, Left, Right. Returns whether it did something.</summary>
     public Func<RowModel, Key, bool>? RowKey { get; set; }
 
-    public required double RowHeight { get; init; }
+    /// <summary>Its videos have a second line; the other rows have one.</summary>
+    public bool TwoLines { get; init; }
     /// <summary>Builds the context menu of a row; null = the row has none.</summary>
     public required Func<RowModel, ContextMenu?> Menu { get; init; }
 
@@ -221,7 +302,8 @@ public sealed class VideoListBox : ListBox
 
     protected override DependencyObject GetContainerForItemOverride()
     {
-        var row = new VideoRow { Template = null };
+        var row = new VideoRow { Template = null, TwoLines = TwoLines };
+        _made.Add(row);
         _bare.Enqueue(row);
         if (_bare.Count == 1) Dispatcher.BeginInvoke(DispatcherPriority.Background, DressNext);
         return row;
@@ -232,16 +314,15 @@ public sealed class VideoListBox : ListBox
     {
         base.PrepareContainerForItemOverride(element, item);
         var row = (VideoRow)element;
-        Motion.Stop(row, HeightProperty); // a recycled row may still be moving
+        row.FitHeight();
         Motion.Stop(row, OpacityProperty);
-        row.Height = RowHeight;
         row.Opacity = 1;
         row.IsEnabled = item is not RowModel { Kind: RowKind.Note }; // a note is no stop for the keyboard and has no hover
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.None && SelectedItem is RowModel row && e.Key is (Key.Enter or Key.Delete or Key.F2 or Key.Left or Key.Right))
+        if (e.OriginalSource is not TextBox && Keyboard.Modifiers == ModifierKeys.None && SelectedItem is RowModel row && e.Key is (Key.Enter or Key.Delete or Key.F2 or Key.Left or Key.Right))
         {
             e.Handled = true;
             if (e.IsRepeat) return;

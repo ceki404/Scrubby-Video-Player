@@ -97,9 +97,12 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- Liked: two lines, 22 + 18. The second one starts under the name. A missing video: a warning sign, "Missing", two buttons. -->
+    <!-- Liked: two lines, 22 + 18. The second one starts under the name: the folder, or the user's note. With a note the
+         row grows by a third line, the folder, under the pointer. While a note is typed its field stands in NoteHost.
+         A missing video: a warning sign, "Missing", two buttons. -->
     <DataTemplate x:Key="row-liked">
-        <Grid>
+        <StackPanel>
+        <Grid Height="{DynamicResource video-row-h}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition />
@@ -108,8 +111,8 @@
             <ui:Icon x:Name="Marker" Size="8" Margin="4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
             <Grid Grid.Column="1" VerticalAlignment="Center">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="22" />
-                    <RowDefinition Height="18" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -118,7 +121,7 @@
                 </Grid.ColumnDefinitions>
                 <ui:TagFlags Tags="{Binding Tags}" VerticalAlignment="Center" />
                 <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Top" HorizontalAlignment="Left" />
-                <ui:EllipsisText x:Name="Second" Grid.Row="1" Grid.Column="1" Text="{Binding SecondLine}" AtEnd="True" HasTip="False" Style="{DynamicResource note}" TextElement.Foreground="{DynamicResource text-muted}" HorizontalAlignment="Left" />
+                <ui:EllipsisText x:Name="Second" Grid.Row="1" Grid.Column="1" Text="{Binding SecondLine}" AtStart="True" HasTip="False" Style="{DynamicResource note}" TextElement.Foreground="{DynamicResource text-muted}" HorizontalAlignment="Left" />
                 <TextBlock x:Name="Time" Grid.Row="1" Grid.Column="2" Text="{Binding Duration}" Style="{DynamicResource code}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" />
             </Grid>
             <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Margin="8,0,-8,0" VerticalAlignment="Center" Visibility="Collapsed">
@@ -126,7 +129,24 @@
                 <ui:KitButton Content="Remove" Tag="remove" Style="{DynamicResource button-small-quiet}" Focusable="False" Margin="4,0,0,0" />
             </StackPanel>
         </Grid>
+        <Grid x:Name="More" Margin="16,-6,0,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <ui:TagFlags Tags="{Binding Tags}" Visibility="Hidden" />
+            <ui:EllipsisText x:Name="Where" Grid.Column="1" Text="{Binding Location}" AtStart="True" HasTip="False" Style="{DynamicResource note}" TextElement.Foreground="{DynamicResource text-muted}" HorizontalAlignment="Left" />
+        </Grid>
+        <Decorator x:Name="NoteHost" Margin="7,0,0,0" />
+        </StackPanel>
         <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HasNote}" Value="True">
+                <Setter TargetName="Second" Property="AtStart" Value="False" />
+                <Setter TargetName="Second" Property="AtEnd" Value="True" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsGrown, RelativeSource={RelativeSource AncestorType=ui:VideoRow}}" Value="True">
+                <Setter TargetName="More" Property="Visibility" Value="Visible" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding IsOpen}" Value="True">
                 <Setter TargetName="NameText" Property="TextElement.FontWeight" Value="Medium" />
             </DataTrigger>
@@ -173,22 +193,49 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- A video of a playlist: [16][indent 40][marker 16][flags][name ...][8][duration][16]; "Missing" in place of the duration. -->
+    <!-- A video of a playlist: as in Liked, 40 further in; a missing one has no sign and no buttons. -->
     <DataTemplate x:Key="row-playlist-video">
-        <Grid Margin="40,0,0,0">
+        <StackPanel Margin="40,0,0,0">
+        <Grid Height="{DynamicResource video-row-h}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <ui:Icon x:Name="Marker" Size="8" Margin="4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
-            <ui:TagFlags Grid.Column="1" Tags="{Binding Tags}" VerticalAlignment="Center" />
-            <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="2" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Center" HorizontalAlignment="Left" />
-            <TextBlock x:Name="Time" Grid.Column="3" Text="{Binding Duration}" Style="{DynamicResource code}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" VerticalAlignment="Center" />
-            <TextBlock x:Name="Gone" Grid.Column="3" Text="Missing" Style="{DynamicResource note}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+            <Grid Grid.Column="1" VerticalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:TagFlags Tags="{Binding Tags}" VerticalAlignment="Center" />
+                <ui:EllipsisText x:Name="NameText" ClipToBounds="True" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" HasTip="False" Style="{DynamicResource body}" VerticalAlignment="Top" HorizontalAlignment="Left" />
+                <ui:EllipsisText x:Name="Second" Grid.Row="1" Grid.Column="1" Text="{Binding SecondLine}" AtStart="True" HasTip="False" Style="{DynamicResource note}" TextElement.Foreground="{DynamicResource text-muted}" HorizontalAlignment="Left" />
+                <TextBlock x:Name="Time" Grid.Row="1" Grid.Column="2" Text="{Binding Duration}" Style="{DynamicResource code}" Foreground="{DynamicResource text-muted}" Margin="8,0,0,0" />
+            </Grid>
         </Grid>
+        <Grid x:Name="More" Margin="16,-6,0,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <ui:TagFlags Tags="{Binding Tags}" Visibility="Hidden" />
+            <ui:EllipsisText x:Name="Where" Grid.Column="1" Text="{Binding Location}" AtStart="True" HasTip="False" Style="{DynamicResource note}" TextElement.Foreground="{DynamicResource text-muted}" HorizontalAlignment="Left" />
+        </Grid>
+        <Decorator x:Name="NoteHost" Margin="7,0,0,0" />
+        </StackPanel>
         <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HasNote}" Value="True">
+                <Setter TargetName="Second" Property="AtStart" Value="False" />
+                <Setter TargetName="Second" Property="AtEnd" Value="True" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsGrown, RelativeSource={RelativeSource AncestorType=ui:VideoRow}}" Value="True">
+                <Setter TargetName="More" Property="Visibility" Value="Visible" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding IsOpen}" Value="True">
                 <Setter TargetName="NameText" Property="TextElement.FontWeight" Value="Medium" />
             </DataTrigger>
@@ -198,7 +245,6 @@
             <DataTrigger Binding="{Binding IsMissing}" Value="True">
                 <Setter TargetName="NameText" Property="TextElement.Foreground" Value="{DynamicResource text-disabled}" />
                 <Setter TargetName="Time" Property="Visibility" Value="Collapsed" />
-                <Setter TargetName="Gone" Property="Visibility" Value="Visible" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>

@@ -34,11 +34,12 @@ internal sealed class PerformanceSection : SectionView
     private readonly StackPanel _running;
     private readonly Row _suggested = new() { Title = "Suggested size" }, _late = new() { Title = "Late steps" },
         _refill = new() { Title = "Refill speed" }, _free = new() { Title = "Graphics memory left free" };
-    private readonly Grid _resultButtons = new() { Height = 60 };
+    private readonly Grid _resultButtons = new();
     private CancellationTokenSource? _cancel;
     private PerformanceTestResult? _result;
     private IReadOnlyList<PerformanceChartRow>? _chartShown;
     private string? _chartCard;
+    private double _chartScale;
     private bool _byKey;
 
     public PerformanceSection(SettingsContext context) : base(SettingsSection.Performance)
@@ -67,8 +68,9 @@ internal sealed class PerformanceSection : SectionView
         Slider.PreviewMouseDown += (_, _) => _byKey = false;
         Slider.SizeChanged += (_, _) => _scale!.InvalidateArrange();
         _settle.Tick += (_, _) => Commit();
-        _scale = new ScaleLine(Slider) { Margin = new Thickness(Metrics.Space4, 36, Metrics.Space4, 0), Height = 16, VerticalAlignment = VerticalAlignment.Top };
-        var top = new StackPanel { Children = { _size, new Grid { Height = 64, Children = { Slider, _scale } } } };
+        _scale = new ScaleLine(Slider) { Margin = new Thickness(Metrics.Space4, 36, Metrics.Space4, Metrics.Space3), VerticalAlignment = VerticalAlignment.Top };
+        _scale.SetResourceReference(HeightProperty, "line-16");
+        var top = new StackPanel { Children = { _size, new Grid { Children = { Slider, _scale } } } };
 
         _holds.TextWrapping = _video.TextWrapping = TextWrapping.Wrap;
         _video.Margin = new Thickness(0, Metrics.Space2, 0, 0);
@@ -110,7 +112,7 @@ internal sealed class PerformanceSection : SectionView
         _resultButtons.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, Metrics.Space4, 0), Children = { RunAgainButton, UseButton },
+            Margin = new Thickness(0, Metrics.Space3, Metrics.Space4, Metrics.Space3), Children = { RunAgainButton, UseButton },
         });
         _test = Add(new Block { Title = "Test", Rows = { _ready, _running, _suggested, _late, _refill, _free, _resultButtons }, Note = TestNote });
 
@@ -321,8 +323,8 @@ internal sealed class PerformanceSection : SectionView
     private void ShowChart()
     {
         var rows = _source.Chart;
-        if (_chartShown != null && _chartShown.SequenceEqual(rows) && _chartCard == _source.CardName) return;
-        (_chartShown, _chartCard) = ([.. rows], _source.CardName);
+        if (_chartShown != null && _chartShown.SequenceEqual(rows) && _chartCard == _source.CardName && _chartScale == Theme.TextScale) return;
+        (_chartShown, _chartCard, _chartScale) = ([.. rows], _source.CardName, Theme.TextScale);
         _chart.Rows.Clear();
         // The last column is 44 wide, or as wide as its longest value.
         double last = Math.Max(44, rows.Count == 0 ? 0 : rows.Max(r => Math.Ceiling(SettingsParts.Width(SettingsText.Gb(r.SuggestedGb), "code"))));
@@ -333,7 +335,8 @@ internal sealed class PerformanceSection : SectionView
 
     private static StackPanel Legend()
     {
-        var legend = new StackPanel { Orientation = Orientation.Horizontal, Height = 36, Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0) };
+        var legend = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0) };
+        legend.SetResourceReference(HeightProperty, "row-h-dense");
         foreach (var (token, label) in new[] { ("text-muted", "Suggested buffer"), ("track", "Safe"), ("danger-tint", "Not safe") })
         {
             var square = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(legend.Children.Count == 0 ? 0 : Metrics.Space4, 0, 6, 0) };
@@ -413,7 +416,7 @@ internal sealed class PerformanceSection : SectionView
         public ChartLine(PerformanceChartRow row, string? cardName, double lastWidth)
         {
             Data = row;
-            Height = 32;
+            SetResourceReference(HeightProperty, "chart-row-h");
             if (row.IsThisPc) SetResourceReference(BackgroundProperty, "block-hover");
             string strong = row.IsThisPc ? "text" : "text-muted";
             var memory = SettingsParts.Text(SettingsText.Gb(row.MemoryGb), row.IsThisPc ? "body-strong" : "body");
@@ -426,7 +429,7 @@ internal sealed class PerformanceSection : SectionView
             (Memory, Cards, Suggested, Bar) = (memory.Text, cards.Text, suggested.Text, bar);
 
             var parts = new FrameworkElement[] { memory, cards, bar, suggested };
-            double[] widths = [Metrics.Space4 + 52, 0, 140, Metrics.Space2 + lastWidth + Metrics.Space4];
+            double[] widths = [Metrics.Space4 + 52 * Math.Max(Theme.TextScale, 1), 0, 140, Metrics.Space2 + lastWidth + Metrics.Space4];
             for (int i = 0; i < parts.Length; i++)
             {
                 ColumnDefinitions.Add(new ColumnDefinition { Width = widths[i] == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(widths[i]) });

@@ -58,6 +58,13 @@ internal static class SafeFile
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>Deletes a file if it is there; one that stays blocked is left behind.</summary>
+    public static void Delete(string path)
+    {
+        try { Retry(() => { File.Delete(path); return true; }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Virus scanners and backup tools hold files for a moment; wait briefly before giving up.</summary>
     private static T Retry<T>(Func<T> work)
     {

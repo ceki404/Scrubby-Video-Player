@@ -21,6 +21,13 @@ internal static class Drive
     /// <summary>Lets everything that is waiting on the interface thread happen.</summary>
     public static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
 
+    /// <summary>A length as a window shows it: on whole pixels of the screen, which at 125 or 150 % scaling is not a whole number.</summary>
+    public static double OnPixels(double length, Visual shown)
+    {
+        double scale = VisualTreeHelper.GetDpi(shown).DpiScaleY;
+        return Math.Round(length * scale) / scale;
+    }
+
     public static async Task<bool> Until(Func<bool> condition, int ms = 5000)
     {
         var clock = Stopwatch.StartNew();
@@ -61,6 +68,13 @@ internal static class Drive
         Key(target, key);
         var source = PresentationSource.FromVisual(target)!;
         target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = UIElement.KeyUpEvent });
+        Pump();
+    }
+
+    /// <summary>The left button goes down or up on an element: the event a real click sends, which bubbles as that one does. The button of the real mouse stays up, so nothing captures it.</summary>
+    public static void MouseButton(UIElement target, bool down)
+    {
+        target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = down ? Mouse.MouseDownEvent : Mouse.MouseUpEvent });
         Pump();
     }
 

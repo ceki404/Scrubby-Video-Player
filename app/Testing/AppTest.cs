@@ -77,7 +77,7 @@ sealed partial class AppTest(MainWindow window, Player player, string part, stri
             case "start-file": StartFile(); break;
             case "start-missing": StartFailed("not there.mp4", "not there.mp4 can't be found."); break;
             case "start-text": StartFailed("README.txt", "README.txt is damaged or not a video."); break;
-            case "actions-1080p": Actions(AppTestRunner.Clip, AppTestRunner.RealClip); break;
+            case "actions-1080p": Actions(AppTestRunner.Clip, AppTestRunner.OtherClip); break;
             case "actions-real": Actions(AppTestRunner.RealClip, AppTestRunner.Clip); break;
             case "steps" or "steps-real": Steps(); break;
             case "jump": JumpBox(); break;
@@ -93,6 +93,13 @@ sealed partial class AppTest(MainWindow window, Player player, string part, stri
             case "settings-again": SettingsAgain(); break;
             case "options": Options(); break;
             case "options-again": OptionsAgain(); break;
+            case "workspaces": Workspaces(); break;
+            case "workspaces-again": WorkspacesAgain(); break;
+            case "workspaces-off": WorkspacesOff(); break;
+            case "notes": NotesPart(); break;
+            case "sizes": Sizes(); break;
+            case "sizes-again": SizesAgain(); break;
+            case "dropdowns": DropDowns(); break;
             case "place": Place(); break;
             case "place-again": PlaceAgain(); break;
             case "place-maximised": PlaceMaximised(); break;
@@ -100,6 +107,7 @@ sealed partial class AppTest(MainWindow window, Player player, string part, stri
             case "scaling": Scaling(); break;
             case "latency": Latency(); break;
             case "latency-wired": LatencyWired(); break;
+            case "latency-workspaces": LatencyWorkspaces(); break;
             case "many": Many(); break;
             case "close-playing": Opened(); Tap(Space); Thread.Sleep(1000); Expect(player.IsPlaying, "playing when the window closes"); break;
             case "close-saving": CloseWhileSaving(); break;
@@ -109,6 +117,7 @@ sealed partial class AppTest(MainWindow window, Player player, string part, stri
             case "close-keys-section": CloseAtSectionQuestion(); break;
             case "shots": Shots(); break;
             case "pictures": Pictures(); break;
+            case "frontpage": FrontPage(); break;
             default: throw new ArgumentException($"No part {part}");
         }
     }
@@ -305,6 +314,27 @@ sealed partial class AppTest(MainWindow window, Player player, string part, stri
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr hwnd, int message, IntPtr w, IntPtr l);
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr SetActiveWindow(IntPtr hwnd);
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr GetActiveWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr GetCapture();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Win32.Point point);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint SendInput(int count, MouseInput[] inputs, int size);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct MouseInput { public IntPtr Type; public int X, Y, Data, Flags, Time; public IntPtr Extra; } // INPUT with its mouse part; Type is 0
+
+        public const int LeftDown = 2, LeftUp = 4;
+
+        /// Moves the pointer there and presses or releases the button, as one event: nothing the person does with the mouse comes between.
+        public static void Mouse(Win32.Point at, int button)
+        {
+            int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = GetSystemMetrics(78), height = GetSystemMetrics(79); // of all monitors
+            var input = new MouseInput
+            {
+                X = (int)Math.Ceiling((at.X - left) * 65536.0 / width), Y = (int)Math.Ceiling((at.Y - top) * 65536.0 / height),
+                Flags = 0x0001 | 0x4000 | 0x8000 | button, // move, over all monitors, absolute
+            };
+            if (SendInput(1, [input], System.Runtime.InteropServices.Marshal.SizeOf<MouseInput>()) != 1) throw new InvalidOperationException("Windows did not take the mouse event");
+        }
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hwnd);
         [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);

@@ -28,7 +28,7 @@ internal sealed class MoreRow : Grid
     public MoreRow(string key, string label, FrameworkElement? leading = null, FrameworkElement? trailing = null, double indent = 0, bool wholeRow = false, bool trailingTakesRoom = false)
     {
         (Key, WholeRow) = (key, wholeRow);
-        Height = Metrics.MenuItem;
+        SetResourceReference(HeightProperty, "row-h-dense");
         Background = Brushes.Transparent;
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = trailingTakesRoom ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });

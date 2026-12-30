@@ -9,7 +9,7 @@ using FramePlayer.Core;
 namespace FramePlayer.Ui;
 
 /// <summary>
-/// The 96 high bar below the video (DESIGN.md section 4): the timeline with its two clocks, and the button row laid
+/// The bar below the video (DESIGN.md section 4), 96 high at its normal size: the timeline with its two clocks, and the button row laid
 /// out by the one rule of 4.6 (BarLayout.Place in core). Buttons only raise events; the window sets the states.
 /// CreatePreview makes the same bar as a picture for Settings → Control bar setup.
 /// </summary>
@@ -19,8 +19,15 @@ public sealed class ControlsBar : UserControl
     public const double PreviewWidth = 880;
 
     private const double SavedSeconds = 1.2;
-    // DESIGN.md 4.1: label zone 20, timeline row 24, gap 4, button row 40 with the 32 high controls centred, 8 below.
-    private const double TimelineHeight = 44, TrackMiddle = 32, ClockHeight = 18, ClockGap = 8, ControlTop = 52, ControlHeight = 32;
+    // DESIGN.md 4.1, at 100 %: label zone 20, timeline row 24, then 8 above the 32 high controls and 12 below them.
+    private const double AboveControls = 8, BelowControls = 12, ControlHeight = 32, ClockHeight = 18, ClockGap = 8;
+    /// <summary>The least height of the stamp's box for its text at 100 %.</summary>
+    private const double LeastStampHeight = 24;
+    /// <summary>What stands beside the stamp in the left half of the narrowest bar: the edge, Mute, Repeat, half of the three play buttons and the gaps.</summary>
+    private const double BesideStamp = BarMetrics.Padding + 2 * BarMetrics.Button + 3 * BarMetrics.BetweenGroups + (3 * BarMetrics.Button + 2 * BarMetrics.InGroup) / 2;
+
+    private static readonly DependencyProperty TextScaleProperty = DependencyProperty.Register("TextScale", typeof(double), typeof(ControlsBar),
+        new PropertyMetadata(1.0, (d, _) => ((ControlsBar)d)._row.InvalidateMeasure()));
 
     private readonly Dictionary<BarItem, FrameworkElement> _items;
     private readonly Dictionary<IconButton, string> _colours = [];
@@ -28,8 +35,11 @@ public sealed class ControlsBar : UserControl
     private IFrameTimeline? _video;
     private BarParts _parts = BarParts.Default;
     private BarLayout _layout = BarLayout.For(BarParts.Default);
+    private TimelineLabel _label;
     private LoopRange? _loop;
     private RepeatMode _repeat;
+    private double _barSize = 100, _scale = 1, _readoutScale = 1;
+    private bool _readoutsFollowBar = true;
     private bool _hasVideo, _playing, _liked, _canResetPan, _canResetZoom, _fullscreen, _canGoPrevious, _canGoNext, _canSaveClips = true, _moreOpen, _typing;
 
     public ControlsBar() : this(preview: false) { }
@@ -38,7 +48,6 @@ public sealed class ControlsBar : UserControl
     {
         IsPreview = preview;
         Focusable = false;
-        Height = Metrics.ControlsBarHeight;
         RepeatButton = Button(new ValueButton(), "Repeat: off", PlayerAction.Repeat, () => RepeatClicked, "repeat");
         PreviousButton = Button("Previous video", PlayerAction.PreviousVideo, () => PreviousClicked, "previous");
         PlayPauseButton = Button("Play", PlayerAction.PlayPause, () => PlayPauseClicked, "play");
@@ -54,7 +63,7 @@ public sealed class ControlsBar : UserControl
         ResetZoomButton = Button("Reset zoom", PlayerAction.ResetZoom, () => ResetZoomClicked, "reset-zoom");
         FullscreenButton = Button("Fullscreen", PlayerAction.Fullscreen, () => FullscreenClicked, "fullscreen");
         MoreButton = new IconButton { Label = "More", Icon = "more" };
-        MoreButton.Click += (_, _) => MoreClicked?.Invoke(this, new Rect(MoreButton.TranslatePoint(new Point(0, 0), this), MoreButton.RenderSize));
+        MoreButton.Click += (_, _) => MoreClicked?.Invoke(this, MoreButton.TransformToAncestor(this).TransformBounds(new Rect(MoreButton.RenderSize)));
 
         _items = new()
         {
@@ -65,6 +74,7 @@ public sealed class ControlsBar : UserControl
         };
         // In the order of the Tab key (DESIGN.md 13.2).
         _row = new Row(this);
+        Theme.KeepTextSize(_row); // the bar scales its text itself, see Fit
         foreach (var part in new FrameworkElement[] { Timeline, RunningTime, TimeLeft }.Concat(Enum.GetValues<BarItem>().Select(i => _items[i]))) _row.Children.Add(part);
         _row.SetResourceReference(Panel.BackgroundProperty, "bg");
         _row.SetResourceReference(StyleProperty, "surface");
@@ -79,6 +89,7 @@ public sealed class ControlsBar : UserControl
         };
         ShowStates();
         if (preview) BecomePreview();
+        else SetResourceReference(TextScaleProperty, "text-scale");
     }
 
     /// <summary>
@@ -180,7 +191,50 @@ public sealed class ControlsBar : UserControl
         set
         {
             _parts = value;
+            ShowLabelText();
             ShowLayout(BarLayout.For(value), [], ButtonTint.None);
+        }
+    }
+
+    /// <summary>
+    /// The size of the buttons, icons and the timeline in per cent (AppSettings.BarSize). The bar's height follows:
+    /// use its ActualHeight. On a bar too narrow for the size it is smaller, so that everything still fits.
+    /// </summary>
+    public double BarSize
+    {
+        get => _barSize;
+        set
+        {
+            _barSize = value;
+            _row.InvalidateMeasure();
+        }
+    }
+
+    /// <summary>
+    /// The two times, the frame stamp and the label at the timeline handle follow BarSize; false = they follow the
+    /// text size (Theme.SetTextSize), like all other text.
+    /// </summary>
+    public bool ReadoutsFollowBar
+    {
+        get => _readoutsFollowBar;
+        set
+        {
+            _readoutsFollowBar = value;
+            _row.InvalidateMeasure();
+        }
+    }
+
+    /// <summary>For the tests: the factors in use, of the buttons and of the read-outs.</summary>
+    internal (double Bar, double Readouts) Scales => (_scale, _readoutScale);
+
+    /// <summary>What the label at the timeline handle shows (Settings → Appearance). While the frame stamp is off it is always the time.</summary>
+    public TimelineLabel TimelineLabel
+    {
+        get => _label;
+        set
+        {
+            _label = value;
+            ShowLabelText();
         }
     }
 
@@ -205,7 +259,7 @@ public sealed class ControlsBar : UserControl
         _video = _hasVideo ? timeline : null;
         RunningTime.Total = TimeLeft.Total = _video?.Locate(_video.FrameCount - 1).Second ?? 0;
         ShowClock(0);
-        Timeline.LabelText = _hasVideo ? frame => PositionLabel.Format(timeline!, frame) : null;
+        ShowLabelText();
         Volume.HasSound = !_hasVideo || hasSound;
         _playing = _liked = _canResetPan = _canResetZoom = false;
         _loop = null;
@@ -270,6 +324,10 @@ public sealed class ControlsBar : UserControl
         _row.InvalidateMeasure();
         if (typing) UpdateLayout(); // the box must be there before it gets the focus
     }
+
+    /// <summary>What the label at the timeline handle says; a label that shows now is drawn again.</summary>
+    private void ShowLabelText() =>
+        Timeline.LabelText = _video is { } video ? frame => PositionLabel.ForTimeline(video, frame, _label, _parts.ShowsFrameStamp) : null;
 
     private void ShowClock(int frame)
     {
@@ -389,8 +447,37 @@ public sealed class ControlsBar : UserControl
     /// <summary>The control that stands for an item of the button row.</summary>
     internal FrameworkElement Element(BarItem item) => _items[item];
 
-    private BarPlacement Place(double width) =>
-        (_typing ? _layout.With(BarItem.FrameStamp) : _layout).Place(width, Readout.BoxWidth, Readout.TotalExtra);
+    /// <summary>The rule of 4.6 knows only the sizes of 100 %: it gets the width and the stamp in those, and its places are scaled up again.</summary>
+    private BarPlacement Place(double width)
+    {
+        double stamp = _readoutScale / _scale;
+        return (_typing ? _layout.With(BarItem.FrameStamp) : _layout).Place(width / _scale, Readout.BoxWidth * stamp, Readout.TotalExtra * stamp);
+    }
+
+    /// <summary>
+    /// The scales for a bar this wide. The bar never gets bigger than what leaves it its least width of 624, nor the
+    /// read-outs bigger than their half of the bar has room for. Lines and letters are drawn at the size they get:
+    /// nothing is a stretched picture.
+    /// </summary>
+    private void Fit(double width)
+    {
+        double scale = Math.Min(_barSize / 100, Math.Max(width / BarMetrics.MinWidth, 1));
+        double readouts = scale;
+        if (!_readoutsFollowBar)
+            readouts = Math.Min((double)GetValue(TextScaleProperty), Math.Max(scale, (width / 2 - BesideStamp * scale) / Readout.BoxWidth));
+        if (scale == _scale && readouts == _readoutScale) return;
+        (_scale, _readoutScale) = (scale, readouts);
+        var (bar, text) = (new ScaleTransform(scale, scale), new ScaleTransform(readouts, readouts));
+        foreach (var element in _items.Values) element.LayoutTransform = element == Readout ? text : bar;
+        Timeline.LayoutTransform = bar;
+        RunningTime.LayoutTransform = TimeLeft.LayoutTransform = text;
+        Timeline.LabelScale = readouts / scale;
+        Readout.BoxHeight = StampHeight / readouts;
+    }
+
+    /// <summary>How high the stamp stands on the bar; the row of the buttons is as high.</summary>
+    private double StampHeight => Math.Max(ControlHeight * _scale, LeastStampHeight * _readoutScale);
+    private double ControlTop => (Timeline.Height + AboveControls) * _scale;
 
     protected override AutomationPeer OnCreateAutomationPeer() => IsPreview ? new HiddenPeer(this) : base.OnCreateAutomationPeer();
 
@@ -429,6 +516,7 @@ public sealed class ControlsBar : UserControl
         protected override Size MeasureOverride(Size available)
         {
             double width = double.IsInfinity(available.Width) ? Metrics.WindowWidth : available.Width;
+            bar.Fit(width);
             var placement = bar.Place(width);
             foreach (var (item, element) in bar._items)
             {
@@ -437,46 +525,47 @@ public sealed class ControlsBar : UserControl
             }
             if (bar.Volume.ShowsSlider != placement.ShowsVolumeSlider) bar.Volume.ShowsSlider = placement.ShowsVolumeSlider;
             if (bar.Readout.ShowsTotal != placement.ShowsTotal) bar.Readout.ShowsTotal = placement.ShowsTotal;
-            foreach (var slot in placement.Slots) bar._items[slot.Item].Measure(new Size(slot.Width, ControlHeight));
-            var any = new Size(double.PositiveInfinity, ClockHeight);
+            foreach (var slot in placement.Slots) bar._items[slot.Item].Measure(new Size(slot.Width * bar._scale, bar.StampHeight));
+            var any = new Size(double.PositiveInfinity, double.PositiveInfinity);
             bar.RunningTime.Measure(any);
             bar.TimeLeft.Measure(any);
-            bar.Timeline.Measure(new Size(width, TimelineHeight));
-            return new Size(width, Metrics.ControlsBarHeight);
+            bar.Timeline.Measure(new Size(width, double.PositiveInfinity));
+            return new Size(width, Math.Round(bar.ControlTop + bar.StampHeight + BelowControls * bar._scale));
         }
 
         protected override Size ArrangeOverride(Size size)
         {
-            double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-            double Snap(double x) => Math.Round(x * scale) / scale;
+            double pixels = VisualTreeHelper.GetDpi(this).DpiScaleX, scale = bar._scale;
+            double Snap(double x) => Math.Round(x * pixels) / pixels;
 
             // Each zone is moved as a whole onto screen pixels (the centre zone by Play/Pause, the right zone by More),
             // so the gaps inside a zone stay exactly 4 and 12 at every scaling.
             var placement = bar.Place(size.Width);
-            double Shift(BarItem anchor) => placement[anchor] is { } slot ? Snap(slot.X) - slot.X : 0;
+            double Shift(BarItem anchor) => placement[anchor] is { } slot ? Snap(slot.X * scale) - slot.X * scale : 0;
             double centre = Shift(BarItem.PlayPause), end = Shift(BarItem.More);
             foreach (var slot in placement.Slots)
             {
                 if (bar._items[slot.Item] is not { Visibility: Visibility.Visible } element) continue;
                 var group = BarLayout.GroupOf(slot.Item);
                 double shift = group <= BarGroup.Stamp ? 0 : group <= BarGroup.Clip ? centre : end;
-                element.Arrange(new Rect(slot.X + shift, ControlTop, slot.Width, ControlHeight));
+                double height = slot.Item == BarItem.FrameStamp ? bar.StampHeight : ControlHeight * scale;
+                element.Arrange(new Rect(slot.X * scale + shift, bar.ControlTop + (bar.StampHeight - height) / 2, slot.Width * scale, height));
             }
 
             // Left clock · 8 · timeline · 8 · right clock; with no video the timeline takes the full width.
-            double left = BarMetrics.Padding, right = size.Width - BarMetrics.Padding;
+            double edge = BarMetrics.Padding * scale, left = edge, right = size.Width - edge;
             if (bar.RunningTime.Visibility == Visibility.Visible)
             {
-                double running = bar.RunningTime.DesiredSize.Width, remaining = bar.TimeLeft.DesiredSize.Width, top = TrackMiddle - ClockHeight / 2;
-                bar.RunningTime.Arrange(new Rect(left, top, running, ClockHeight));
-                bar.TimeLeft.Arrange(new Rect(Math.Max(right - remaining, left), top, remaining, ClockHeight));
-                left = Snap(left + running + ClockGap);
-                right = Snap(right - remaining - ClockGap);
+                double running = bar.RunningTime.DesiredSize.Width, remaining = bar.TimeLeft.DesiredSize.Width, height = ClockHeight * bar._readoutScale, top = bar.Timeline.Middle * scale - height / 2;
+                bar.RunningTime.Arrange(new Rect(left, top, running, height));
+                bar.TimeLeft.Arrange(new Rect(Math.Max(right - remaining, left), top, remaining, height));
+                left = Snap(left + running + ClockGap * scale);
+                right = Snap(right - remaining - ClockGap * scale);
             }
-            bar.Timeline.Arrange(new Rect(left, 0, Math.Max(right - left, 0), TimelineHeight));
+            bar.Timeline.Arrange(new Rect(left, 0, Math.Max(right - left, 0), bar.Timeline.Height * scale));
             // The hover label may stand over the clocks, up to the bar's inner edges.
-            bar.Timeline.LabelRoomLeft = left - BarMetrics.Padding;
-            bar.Timeline.LabelRoomRight = size.Width - BarMetrics.Padding - right;
+            bar.Timeline.LabelRoomLeft = (left - edge) / scale;
+            bar.Timeline.LabelRoomRight = (size.Width - edge - right) / scale;
             return size;
         }
     }

@@ -28,7 +28,8 @@ public abstract class FieldBase : Decorator
         _ring.SetResourceReference(Border.BorderBrushProperty, "focus");
         Back.SetResourceReference(Border.BackgroundProperty, "field");
         Back.SetResourceReference(Border.BorderBrushProperty, "border");
-        Field = new Grid { Height = Metrics.ControlH, Children = { Back, _placeholder, Box, _ring } };
+        Field = new Grid { Children = { Back, _placeholder, Box, _ring } };
+        Field.SetResourceReference(HeightProperty, "control-h");
         IsEnabledChanged += (_, _) => Opacity = IsEnabled ? 1 : 0.45;
 
         Box.TextChanged += (_, _) =>

@@ -8,7 +8,7 @@ public static class AppInfo
 {
     public const string Name = "Scrubby";
     /// <summary>major.minor.patch; also the exe's file version.</summary>
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
     public const string Author = "ceki404";
     public const string GitHubUrl = "https://github.com/ceki404";
 }

@@ -19,7 +19,7 @@ internal static partial class Checks
         ["play", "pause", "previous", "next", "stop", "repeat", "repeat-one", "loop-range", "save-clip", "speaker-high", "speaker-low", "speaker-muted", "camera", "heart",
          "rotate", "reset-pan", "reset-zoom", "fullscreen", "fullscreen-exit", "more", "side-menu", "settings", "open", "folder", "folder-open", "flag", "marker", "search",
          "clear", "close", "chevron-right", "chevron-left", "chevron-down", "chevron-up", "check", "external", "info", "error", "check-circle", "warning", "reset", "plus",
-         "minus", "lock", "subtitles", "film", "tile-playback", "tile-appearance", "tile-performance", "tile-saving", "tile-keys", "tile-about"];
+         "minus", "lock", "subtitles", "film", "home", "work", "pc", "eye", "music", "game", "star", "travel", "tile-playback", "tile-appearance", "tile-performance", "tile-saving", "tile-keys", "tile-about"];
 
     private static int _passed, _failed;
     private static string _temp = "";
@@ -45,6 +45,9 @@ internal static partial class Checks
         await Part("Side menu: liked shelf", Liked);
         await Part("Side menu: layout and keys", SideLayout);
         await SettingsChecks();
+        await MouseChecks(); // ChecksMouse.cs
+        await SizeChecks(); // ChecksSizes.cs
+        await WorkspaceChecks(); // ChecksWorkspaces.cs
         await SideChecks();
         await Part("Key router", () => Do(Router));
         await Part("Posted mouse and key messages", Posted);

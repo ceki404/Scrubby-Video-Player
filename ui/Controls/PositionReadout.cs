@@ -145,6 +145,9 @@ public sealed class PositionReadout : Grid
         }
     }
 
+    /// <summary>32, or less when its text is scaled up more than the bar.</summary>
+    internal double BoxHeight { set => Height = _button.Height = value; }
+
     public bool IsJumpBoxOpen => _field.Visibility == Visibility.Visible;
 
     /// <summary>The position as the stamp writes it, e.g. m02s14f037, also while the stamp is not on the bar.</summary>

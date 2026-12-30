@@ -11,13 +11,14 @@ namespace FramePlayer.Ui;
 /// </summary>
 public sealed class Tabs : DockPanel
 {
-    private readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Height = Metrics.TabStrip };
+    private readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal };
     private readonly Border _pane = new();
     private readonly List<UIElement?> _contents = [];
     private int _selected = -1;
 
     public Tabs()
     {
+        _strip.SetResourceReference(HeightProperty, "tab-h");
         SetDock(_strip, Dock.Top);
         Children.Add(_strip);
         Children.Add(_pane);

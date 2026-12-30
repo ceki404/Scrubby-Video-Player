@@ -70,6 +70,8 @@ public static class Motion
     internal static object Goal(DependencyObject target, DependencyProperty property) =>
         Active.Find(r => r.Target == target && r.Property == property)?.End ?? target.GetValue(property);
 
+    internal static bool IsRunning(DependencyObject target, DependencyProperty property) => Active.Exists(r => r.Target == target && r.Property == property);
+
     /// <summary>Drops a running animation; the property stays where it is.</summary>
     internal static void Stop(DependencyObject target, DependencyProperty property) =>
         Active.RemoveAll(r => r.Target == target && r.Property == property);

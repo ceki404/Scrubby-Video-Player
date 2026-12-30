@@ -13,8 +13,14 @@ internal sealed class AppearanceSection : SectionView
 {
     public const string TagsNote = "Tags mark videos in the lists with a small coloured flag. Lowering the number hides the higher tags and keeps their marks.";
 
+    public const string BarNote = "The timeline label shows the position while you drag on the timeline. It always shows the time while the frame stamp is off.";
+
+    public const string SizesNote = "The read-outs are the two times beside the timeline and the frame stamp. With the switch off, they follow the text size.";
+    private static readonly IReadOnlyList<int> TextSizes = AppSettings.TextSizes;
+
     private readonly SettingsContext _context;
     private readonly Row _accentName = new() { Title = "Accent colour", Value = "" };
+    private readonly Row _textRow = new() { Title = SettingsIndex.Line(SettingId.TextSize).Title }, _barRow = new() { Title = SettingsIndex.Line(SettingId.BarSize).Title };
 
     public AppearanceSection(SettingsContext context) : base(SettingsSection.Appearance)
     {
@@ -27,8 +33,22 @@ internal sealed class AppearanceSection : SectionView
         };
         Add(new Block { Title = "Theme", Rows = { ThemeChoice, _accentName, Swatches }, Note = "The video area stays black in both themes." });
 
+        TextSize.ValueChanging += (_, _) => _textRow.Value = SettingsText.Size(TextSizes[(int)TextSize.Value]);
+        // Taken over once the slider is let go: everything here moves with it.
+        TextSize.ValueChosen += (_, _) => settings.Update(s => s with { TextSize = TextSizes[(int)TextSize.Value] });
+        (BarSize.Minimum, BarSize.Maximum) = (AppSettings.MinBarSize, AppSettings.MaxBarSize);
+        BarSize.ValueChanging += (_, size) => settings.Update(s => s with { BarSize = size });
+        ReadoutsFollowBar.Toggled += (_, _) => settings.Update(s => s with { ReadoutsFollowBar = ReadoutsFollowBar.IsOn });
+        Add(new Block
+        {
+            Title = "Sizes", Note = SizesNote,
+            Rows = { WithSlider(_textRow, TextSize), WithSlider(_barRow, BarSize), SettingsParts.SwitchRow(SettingsIndex.Line(SettingId.ReadoutsFollowBar).Title, ReadoutsFollowBar) },
+        });
+
+        TimelineLabel = SettingsParts.Choice(SettingsIndex.Line(SettingId.TimelineLabel).Title, Enum.GetValues<TimelineLabel>().Select(l => (SettingsText.Label(l), l)),
+            label => settings.Update(s => s with { TimelineLabel = label }));
         BarSetup.Click += (_, _) => context.OpenBarSetup();
-        Add(new Block { Title = "Controls bar", Rows = { BarSetup }, Note = "Choose which parts the controls bar shows." });
+        Add(new Block { Title = "Controls bar", Rows = { BarSetup, TimelineLabel }, Note = BarNote });
 
         TagCount.Stepped += (_, direction) => settings.Update(s => s with { Tags = s.Tags.WithCount(s.Tags.Count + direction) });
         AutomationProperties.SetName(TagCount, "Number of tags");
@@ -45,19 +65,44 @@ internal sealed class AppearanceSection : SectionView
 
     public DropDown ThemeChoice { get; }
     public AccentPicker Swatches { get; } = new();
+    /// <summary>One step per text size: its value is the place in AppSettings.TextSizes.</summary>
+    public Slider TextSize { get; } = new() { Maximum = AppSettings.TextSizes.Count - 1 };
+    public Slider BarSize { get; } = new();
+    public Switch ReadoutsFollowBar { get; } = new();
+    internal string TextSizeText => _textRow.Value ?? "";
+    internal string BarSizeText => _barRow.Value ?? "";
     public string AccentName => _accentName.Value ?? "";
     public Row BarSetup { get; } = new() { Title = SettingsIndex.BarSetupTitle, Value = "", ShowsChevron = true, IsClickable = true };
+    public DropDown TimelineLabel { get; }
     public Stepper TagCount { get; } = new() { ValueWidth = 28 };
     public Row TagCountRow { get; }
     public List<TagRow> TagRows { get; } = [];
 
+    /// <summary>A row with its value, and the slider for it below.</summary>
+    private static StackPanel WithSlider(Row row, Slider slider)
+    {
+        SettingsParts.Readout(row, SettingsText.Size(100));
+        AutomationProperties.SetName(slider, row.Title);
+        slider.Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, Metrics.Space3);
+        return new StackPanel { Children = { row, slider } };
+    }
+
     public override void Refresh()
     {
         var s = _context.Settings.Current;
+        if (!TextSize.IsDragging)
+        {
+            TextSize.Value = Math.Max(TextSizes.ToList().IndexOf(s.TextSize), 0);
+            _textRow.Value = SettingsText.Size(s.TextSize);
+        }
+        if (!BarSize.IsDragging) BarSize.Value = s.BarSize;
+        _barRow.Value = SettingsText.Size((int)Math.Round(s.BarSize));
+        ReadoutsFollowBar.IsOn = s.ReadoutsFollowBar;
         ThemeChoice.SelectedValue = s.Theme;
         Swatches.Selected = SettingsText.AccentKey(s.Accent);
         _accentName.Value = Theme.AccentLabel(Swatches.Selected);
         BarSetup.Value = SettingsText.BarCount(s.Bar);
+        TimelineLabel.SelectedValue = s.TimelineLabel;
         TagCount.Value = s.Tags.Count.ToString();
         (TagCount.CanStepDown, TagCount.CanStepUp) = (s.Tags.Count > 0, s.Tags.Count < TagSet.MaxCount);
         foreach (var row in TagRows) row.Show(s.Tags);
@@ -67,7 +112,11 @@ internal sealed class AppearanceSection : SectionView
     {
         SettingId.Theme => new(ThemeChoice, Inside: true),
         SettingId.Accent => new(Swatches.Swatches.First(s => s.IsSelected)),
+        SettingId.TextSize => new(TextSize),
+        SettingId.BarSize => new(BarSize),
+        SettingId.ReadoutsFollowBar => new(ReadoutsFollowBar, Radius: -1),
         SettingId.BarSetup => new(BarSetup, Inside: true),
+        SettingId.TimelineLabel => new(TimelineLabel, Inside: true),
         SettingId.TagCount => new(TagCountRow, Inside: true),
         SettingId.TagList when _context.Settings.Current.Tags.Count > 0 => new(TagRows[0].NameField.Box, Ring: false),
         SettingId.TagList => new(TagCountRow, Inside: true),
@@ -88,7 +137,7 @@ internal sealed class TagRow : Grid
     public TagRow(int index, SettingsStore settings)
     {
         (_index, _settings) = (index, settings);
-        Height = Metrics.RowH;
+        SetResourceReference(HeightProperty, "row-h");
         Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4 - 6, 0); // the chip of the colour button ends 16 from the edge
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Metrics.IconSize + Metrics.Space3) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
@@ -179,6 +228,10 @@ internal sealed class TagColourButton : KitButton
         _popup.CustomPopupPlacementCallback = Place;
         _popup.Opened += (_, _) => Motion.FadeIn(_frame);
         AddLogicalChild(_popup); // so the list has the colours of where the button stands
+        // Being its logical child, the list also passes its mouse events on to this button, which would take the mouse
+        // for itself on a press; the release then never reached the choice under the pointer.
+        _frame.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        _frame.MouseLeftButtonUp += (_, e) => e.Handled = true;
         Unloaded += (_, _) => IsOpen = false;
         IsKeyboardFocusedChanged += (_, _) =>
         {
@@ -309,7 +362,7 @@ internal sealed class TagColourButton : KitButton
 
     private void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!IsMouseOver) IsOpen = false;
+        if (!IsMouseOver && !_frame.IsMouseOver) IsOpen = false;
     }
 
     private void OnWindowLeft(object? sender, EventArgs e) => IsOpen = false;

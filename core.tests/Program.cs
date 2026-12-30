@@ -33,6 +33,8 @@ internal static class T
             AppTests.Run();
             PlaylistTests.Run();
             TagTests.Run();
+            WorkspaceTests.Run();
+            NoteTests.Run();
             PlayOrderTests.Run();
             SmartResetTests.Run();
             LoopTests.Run();

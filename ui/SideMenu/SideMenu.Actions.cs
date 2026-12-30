@@ -8,13 +8,18 @@ using FramePlayer.Core;
 
 namespace FramePlayer.Ui;
 
-/// <summary>What the rows do: clicks, their own keys, right-click menus (DESIGN.md 3.9), renaming a playlist.</summary>
+/// <summary>What the rows do: clicks, their own keys, right-click menus (DESIGN.md 3.9), renaming a playlist, typing a note.</summary>
 public sealed partial class SideMenu
 {
     private static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(6);
 
     private RowModel? _renaming;
     private IInputElement? _focusBeforeRename;
+
+    private (VideoListBox List, RowModel Row, VideoRow Container, IInputElement? FocusBefore)? _noting;
+
+    /// <summary>The field in which a note is being typed; null when none is.</summary>
+    internal TextField? NoteField { get; private set; }
 
     /// <summary>The field in which a playlist is being renamed; null when none is.</summary>
     internal TextField? RenameField { get; private set; }
@@ -89,7 +94,7 @@ public sealed partial class SideMenu
         ? Menus.Menu(Menus.Item("Locate…", () => LocateLiked(row)), Menus.Item("Remove", () => RemoveLiked(row)))
         : Menu(row.Path,
             [OpenItem(row, PlaySource.Liked), Menus.Item("Unlike", () => RemoveLiked(row))],
-            [Menus.Item("Show in File Explorer", () => ShowInExplorer(row.Path))]);
+            [.. NoteItems(_likedList, row), Menus.Item("Show in File Explorer", () => ShowInExplorer(row.Path))]);
 
     internal ContextMenu? TreeMenu(RowModel row) => row.Kind switch
     {
@@ -98,7 +103,7 @@ public sealed partial class SideMenu
         RowKind.Video when row.IsMissing => Menus.Menu(Menus.Item("Locate…", () => LocateInPlaylist(row)), Menus.Item("Remove from playlist", () => RemoveFromPlaylist(row))),
         RowKind.Video => Menu(row.Path,
             [OpenItem(row, PlaySource.Playlist(row.PlaylistId!))],
-            [Menus.Item("Show in File Explorer", () => ShowInExplorer(row.Path)), Menus.Item("Remove from playlist", () => RemoveFromPlaylist(row))]),
+            [.. NoteItems(_treeList, row), Menus.Item("Show in File Explorer", () => ShowInExplorer(row.Path)), Menus.Item("Remove from playlist", () => RemoveFromPlaylist(row))]),
         _ => null,
     };
 
@@ -143,7 +148,8 @@ public sealed partial class SideMenu
     {
         void Remove()
         {
-            if (_shelf?.Remove(row.Key) == true) NoticeRequested?.Invoke(this, Undoable("Removed from Liked", () => _shelf?.UndoRemove()));
+            // Undo belongs to this shelf, also after a change of workspace.
+            if (_shelf is { } shelf && shelf.Remove(row.Key)) NoticeRequested?.Invoke(this, Undoable("Removed from Liked", () => shelf.UndoRemove()));
         }
         if (fromKeyboard) KeepRing(_likedList, Remove); else Remove();
         return true;
@@ -167,8 +173,8 @@ public sealed partial class SideMenu
     private void DeletePlaylist(RowModel row)
     {
         if (_renaming == row) EndRename(save: false);
-        if (_playlists?.Delete(row.PlaylistId!) == true)
-            NoticeRequested?.Invoke(this, Undoable("Playlist deleted", () => _playlists?.UndoDelete(), row.Name));
+        if (_playlists is { } lists && lists.Delete(row.PlaylistId!))
+            NoticeRequested?.Invoke(this, Undoable("Playlist deleted", () => lists.UndoDelete(), row.Name));
     }
 
     /// <summary>At once, with Undo. Undo puts an available video back at the end of the playlist; a missing one cannot be put back.</summary>
@@ -195,33 +201,40 @@ public sealed partial class SideMenu
     internal void BeginRename(RowModel row)
     {
         EndRename(save: false);
+        EndNote(save: false);
         if (row.Kind != RowKind.Playlist || _playlists is null) return;
         var before = Keyboard.FocusedElement;
         if (_treeList.DressedRowOf(row) is not { } container || container.Part<Decorator>("RenameHost") is not { } host) return;
 
-        var field = new TextField { Text = row.Name };
-        (field.ErrorElement.Height, field.ErrorElement.Margin) = (0, default); // a row has no room for the sentence: screen readers get it
-        field.Field.Height = Metrics.SmallButtonHeight;
-        field.Box.Padding = new Thickness(Metrics.Space2 - 2, 0, Metrics.Space2 - 2, 0);
-        field.Box.MaxLength = 80;
-        AutomationProperties.SetName(field.Box, "Playlist name");
-        field.Submitted += (_, _) => EndRename(save: true);
-        field.Cancelled += (_, _) => EndRename(save: false);
-        field.Box.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Escape) return; // also with nothing typed: Esc always gives up
-            e.Handled = true;
-            EndRename(save: false);
-        };
-        field.Box.LostKeyboardFocus += (_, _) => EndRename(save: false, refocus: false); // a click elsewhere
-        field.Unloaded += (_, _) => EndRename(save: false, refocus: false); // its row went away
-
+        var field = RowField(row.Name, "Playlist name", 80, EndRename);
         (_renaming, RenameField, _focusBeforeRename) = (row, field, before);
         host.Child = field;
         if (container.NameText is { } name) name.Visibility = Visibility.Hidden;
         container.UpdateLayout();
         field.Box.Focus();
         field.Box.SelectAll();
+    }
+
+    /// <summary>A text field inside a row. Enter ends it with save, Esc or a click elsewhere without.</summary>
+    private static TextField RowField(string text, string name, int maxLength, Action<bool, bool> end)
+    {
+        var field = new TextField { Text = text };
+        (field.ErrorElement.Height, field.ErrorElement.Margin) = (0, default); // a row has no room for the sentence: screen readers get it
+        field.Field.SetResourceReference(HeightProperty, "small-button-h");
+        field.Box.Padding = new Thickness(Metrics.Space2 - 2, 0, Metrics.Space2 - 2, 0);
+        field.Box.MaxLength = maxLength;
+        AutomationProperties.SetName(field.Box, name);
+        field.Submitted += (_, _) => end(true, true);
+        field.Cancelled += (_, _) => end(false, true);
+        field.Box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return; // also with nothing typed: Esc always gives up
+            e.Handled = true;
+            end(false, true);
+        };
+        field.Box.LostKeyboardFocus += (_, _) => end(false, false); // a click elsewhere
+        field.Unloaded += (_, _) => end(false, false); // its row went away
+        return field;
     }
 
     internal void EndRename(bool save, bool refocus = true)
@@ -251,6 +264,57 @@ public sealed partial class SideMenu
         // Back to where the keyboard was: the playlist's row after F2, else whatever had the focus.
         if (_treeList.SelectedItem == row && _treeRows.Contains(row)) _treeList.FocusRow(row);
         else before?.Focus();
+    }
+
+    // ---- Notes ----
+
+    private MenuItem[] NoteItems(VideoListBox list, RowModel row)
+    {
+        if (_notes is null) return [];
+        // After the menu has closed and the focus is back where it was.
+        MenuItem Type(string text) => Menus.Item(text, () => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => BeginNote(list, row)));
+        return row.HasNote ? [Type("Edit note…"), Menus.Item("Remove note", () => RemoveNote(row))] : [Type("Add note…")];
+    }
+
+    /// <summary>At once, with Undo.</summary>
+    private void RemoveNote(RowModel row)
+    {
+        string note = row.SecondLine, path = row.Path;
+        if (_notes is { } notes && notes.Remove(path)) NoticeRequested?.Invoke(this, Undoable("Note removed", () => notes.Set(path, note)));
+    }
+
+    /// <summary>The row grows by a text field below its two lines. Enter saves, an empty note is none; Esc or a click elsewhere gives up.</summary>
+    internal void BeginNote(VideoListBox list, RowModel row)
+    {
+        EndRename(save: false);
+        EndNote(save: false);
+        if (_notes is null || row.IsMissing || row.Kind != RowKind.Video) return;
+        var before = Keyboard.FocusedElement;
+        if (list.DressedRowOf(row) is not { } container || container.Part<Decorator>("NoteHost") is not { } host) return;
+
+        var field = RowField(row.HasNote ? row.SecondLine : "", "Note", NoteStore.MaxLength, EndNote);
+        field.Placeholder = "What is in this video?";
+        (_noting, NoteField) = ((list, row, container, before), field);
+        host.Child = field;
+        container.IsTyping = true;
+        container.UpdateLayout();
+        container.BringIntoView();
+        field.Box.Focus();
+        field.Box.SelectAll();
+    }
+
+    internal void EndNote(bool save, bool refocus = true)
+    {
+        if (_noting is not { } noting || NoteField is not { } field) return;
+        bool typing = field.Box.IsKeyboardFocused;
+        (_noting, NoteField) = (null, null);
+        if (field.Parent is Decorator host) host.Child = null;
+        noting.Container.IsTyping = false;
+        if (save && _notes is { } notes && !notes.Set(noting.Row.Path, field.Text) && !noting.Row.HasNote && field.Text.Trim().Length > 0)
+            NoticeRequested?.Invoke(this, new Notice("Couldn’t save the note. The video can’t be opened."));
+        if (!refocus || !typing) return;
+        if (noting.List.SelectedItem == noting.Row && noting.List.Items.Contains(noting.Row)) noting.List.FocusRow(noting.Row);
+        else noting.FocusBefore?.Focus();
     }
 
     private static Notice Undoable(string text, Action? undo, string? detail = null) =>

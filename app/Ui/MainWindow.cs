@@ -11,7 +11,8 @@ namespace FramePlayer.Ui;
 /// The app's window: puts the controls of the interface kit around the video and connects them with the player.
 /// The other parts: MainWindow.Actions (keys and commands), .Video (opening, saving frames), .Lists (the list being
 /// played, previous and next, repeat), .Loop (loop range, saving clips), .More (the "…" menu, subtitles),
-/// .Settings (the settings window and what the settings change here), .Frame (Windows frame, fullscreen).
+/// .Settings (the settings window and what the settings change here), .Workspaces (the lists of the workspace in use),
+/// .Frame (Windows frame, fullscreen).
 /// Everything here runs on the interface thread.
 sealed partial class MainWindow : Window
 {
@@ -21,8 +22,6 @@ sealed partial class MainWindow : Window
     readonly KeyRouter _router;
     readonly DurationQueue _durations = new(VideoIndex.ReadDuration);
     readonly FolderVideoList _folder;
-    readonly LikedShelf _shelf;
-    readonly PlaylistStore _playlists;
     readonly TagStore _tags;
 
     readonly SideMenu _side = new();
@@ -39,7 +38,7 @@ sealed partial class MainWindow : Window
     internal Func<string?, string?> ChooseVideo = WindowsShell.ChooseVideo, ChooseFolder = WindowsShell.ChooseFolder;
     internal Action<string> ShowFile = WindowsShell.ShowFile, ShowFolder = WindowsShell.ShowFolder;
 
-    /// <param name="dataFolder">Likes, playlists and tags.</param>
+    /// <param name="dataFolder">Likes, playlists, notes, tags and workspaces.</param>
     public MainWindow(Player player, SettingsStore settings, string dataFolder)
     {
         _player = player;
@@ -49,8 +48,8 @@ sealed partial class MainWindow : Window
         _router = new KeyRouter(_keys);
         Tip.Keys = _keys;
         _folder = new FolderVideoList(_durations);
-        _shelf = new LikedShelf(dataFolder);
-        _playlists = new PlaylistStore(dataFolder);
+        _workspaces = new WorkspaceStore(dataFolder, settings);
+        (_shelf, _playlists, _notes) = OpenLists();
         _tags = new TagStore(dataFolder);
         _video = new VideoHost(player) { Visibility = Visibility.Hidden, Focusable = false, FileDropped = OpenSoon, IsWindowEdge = IsResizeEdge };
         _subtitles = new PlayerSubtitles(player, () => _settings.Current.SubtitlesByDefault);
@@ -64,8 +63,9 @@ sealed partial class MainWindow : Window
         ConnectControls();
         ConnectPlayer();
         ConnectFrame();
-        _side.Attach(_folder, _durations, _shelf, _playlists, _tags);
+        _side.Attach(_folder, _durations, _shelf, _playlists, _tags, _notes);
         ConnectLists();
+        ConnectWorkspaces();
         ConnectLoop();
         ConnectMore();
         ConnectSettings();
@@ -98,11 +98,11 @@ sealed partial class MainWindow : Window
         Content = root;
     }
 
-    /// DESIGN.md 13.2: the video, the three buttons of the top bar, then the side menu and the controls bar. Those two
+    /// DESIGN.md 13.2: the video, the three buttons of the top bar and the workspace selector, then the side menu and the controls bar. Those two
     /// have their stops in the right order already, and they come after everything that has a number.
     void SetTabOrder()
     {
-        UIElement[] first = [_home, _top.SideMenuButton, _top.SettingsButton, _top.OpenButton];
+        UIElement[] first = [_home, _top.SideMenuButton, _top.SettingsButton, _top.OpenButton, _top.Selector];
         for (int i = 0; i < first.Length; i++) KeyboardNavigation.SetTabIndex(first[i], i);
     }
 
@@ -114,7 +114,11 @@ sealed partial class MainWindow : Window
 
         _side.NoticeRequested += (_, notice) => Notify(notice);
         double? dragged = null; // a width the narrow window forced on the menu is not the user's choice
-        _side.MenuWidthChanged += (_, _) => dragged = _side.MenuWidth;
+        _side.MenuWidthChanged += (_, _) =>
+        {
+            dragged = _side.MenuWidth;
+            _top.SideMenuWidth = _side.MenuWidth;
+        };
         _side.LayoutChosen += (_, _) =>
         {
             _settings.Update(s => s with { SideMenuWidth = dragged ?? s.SideMenuWidth, SplitRatio = _side.SplitRatio });
@@ -123,7 +127,6 @@ sealed partial class MainWindow : Window
         _side.ChooseVideo = folder => ChooseVideo(folder);
         _side.ShowInExplorer = path => ShowFile(path);
         _folder.Changed += (_, _) => Dispatcher.BeginInvoke(FollowRename);
-        _shelf.Changed += (_, _) => Dispatcher.BeginInvoke(CheckLiked); // may come from another thread
 
         _top.SideMenuClicked += (_, _) => Run(PlayerAction.SideMenu);
         _top.OpenClicked += (_, _) => Run(PlayerAction.Open);
@@ -221,6 +224,7 @@ sealed partial class MainWindow : Window
     {
         bool side = !_fullscreen && !_tooNarrow && _settings.Current.SideMenuShown;
         _side.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
+        _top.SideMenuWidth = side ? _side.MenuWidth : 0; // the workspace selector stands above it
         _top.Visibility = _fullscreen ? Visibility.Collapsed : Visibility.Visible;
         if (_top.SideMenuAvailable == _tooNarrow) _top.SideMenuAvailable = !_tooNarrow;
         _pane.Margin = new Thickness(0, _fullscreen ? 0 : Metrics.TopBarHeight, 0, 0);
@@ -250,7 +254,9 @@ sealed partial class MainWindow : Window
         _durations.Dispose();
         _shelf.Dispose();
         _playlists.Dispose();
+        _notes.Dispose();
         _tags.Dispose();
+        _workspaces.Dispose();
         _settings.Dispose();
     }
 

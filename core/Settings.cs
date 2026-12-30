@@ -17,6 +17,9 @@ public enum Accent
     Mauve, Rose, Terracotta, Apricot, Honey, Olive, Savanna, Sagebrush,
 }
 
+/// <summary>What the label at the timeline handle shows while dragging. See PositionLabel.ForTimeline.</summary>
+public enum TimelineLabel { FrameStamp, Time, Both }
+
 /// <summary>The sections of the settings window, in the order of its list.</summary>
 public enum SettingsSection { Playback, Appearance, Performance, Saving, KeyboardShortcuts, About }
 
@@ -32,6 +35,12 @@ public sealed partial record AppSettings
 {
     /// <summary>The amounts the two skip settings offer, in seconds.</summary>
     public static IReadOnlyList<int> SkipChoices { get; } = [3, 5, 10, 15, 30, 45, 60];
+
+    /// <summary>The steps of the text size, in percent.</summary>
+    public static IReadOnlyList<int> TextSizes { get; } = [85, 100, 115, 130, 150];
+
+    /// <summary>The limits of the control bar size, in percent.</summary>
+    public const double MinBarSize = 80, MaxBarSize = 160;
 
     // Playback
     /// <summary>One of SkipChoices.</summary>
@@ -50,12 +59,24 @@ public sealed partial record AppSettings
     public Accent Accent { get; init; } = Accent.Sandstone;
     public BarParts Bar { get; init; } = BarParts.Default;
     public TagSet Tags { get; init; } = TagSet.Default;
+    /// <summary>One of TextSizes, in percent.</summary>
+    public int TextSize { get; init; } = 100;
+    /// <summary>MinBarSize to MaxBarSize, in percent, without steps.</summary>
+    public double BarSize { get; init; } = 100;
+    /// <summary>The bar's times and frame stamp follow BarSize only; off = they follow TextSize like all other text.</summary>
+    public bool ReadoutsFollowBar { get; init; } = true;
+    public TimelineLabel TimelineLabel { get; init; } = TimelineLabel.FrameStamp;
 
     // Performance
     /// <summary>Frame buffer size in GB of graphics memory; null = automatic, worked out from the card.</summary>
     public double? BufferGb { get; init; }
 
-    // Saving
+    // Workspaces
+    public bool WorkspacesOn { get; init; }
+    /// <summary>The ID of the workspace used last; kept while workspaces are off. See WorkspaceStore.Active.</summary>
+    public string LastWorkspace { get; init; } = Workspace.DefaultId;
+
+    // Saving; the three folders are the default workspace's (see WorkspaceStore.ActiveFolders)
     public SaveMode SaveMode { get; init; } = SaveMode.Standard;
     public StandardDepth StandardDepth { get; init; } = StandardDepth.Bits8;
     /// <summary>Where standard pictures go.</summary>
@@ -152,6 +173,10 @@ public sealed partial class SettingsStore : IDisposable
             Theme = Known(s.Theme, d.Theme),
             Accent = Known(s.Accent, d.Accent),
             Tags = s.Tags ?? d.Tags,
+            TextSize = AppSettings.TextSizes.Contains(s.TextSize) ? s.TextSize : d.TextSize,
+            BarSize = Clamp(s.BarSize, AppSettings.MinBarSize, AppSettings.MaxBarSize, d.BarSize),
+            TimelineLabel = Known(s.TimelineLabel, d.TimelineLabel),
+            LastWorkspace = s.LastWorkspace is { Length: > 0 } ? s.LastWorkspace : d.LastWorkspace,
             BufferGb = s.BufferGb is double gb && double.IsFinite(gb) && gb > 0 ? gb : null,
             SaveMode = Known(s.SaveMode, d.SaveMode),
             StandardDepth = Known(s.StandardDepth, d.StandardDepth),
@@ -200,6 +225,12 @@ public sealed partial class SettingsStore : IDisposable
                 Get<bool?>(bar, "frameScrubbing") ?? d.Bar.FrameScrubbing, Get<bool?>(bar, "frameStamp") ?? d.Bar.FrameStamp,
                 Get<bool?>(bar, "panAndZoom") ?? d.Bar.PanAndZoom, Get<bool?>(bar, "clipOptions") ?? d.Bar.ClipOptions),
             Tags = TagSet.FromJson(file["tags"] as JsonObject),
+            TextSize = Get<int?>(file, "textSize") ?? d.TextSize,
+            BarSize = Get<double?>(file, "barSize") ?? d.BarSize,
+            ReadoutsFollowBar = Get<bool?>(file, "readoutsFollowBar") ?? d.ReadoutsFollowBar,
+            TimelineLabel = GetEnum(file, "timelineLabel", d.TimelineLabel),
+            WorkspacesOn = Get<bool?>(file, "workspacesOn") ?? d.WorkspacesOn,
+            LastWorkspace = Get<string>(file, "lastWorkspace") ?? d.LastWorkspace,
             BufferGb = Get<double?>(file, "bufferGb"),
             SaveMode = GetEnum(file, "saveMode", oldFormat == "HdrPng" ? SaveMode.Hdr : d.SaveMode),
             StandardDepth = (StandardDepth)(Get<int?>(file, "standardDepth") ?? (oldFormat == "Sdr16" ? 16 : 8)),
@@ -246,6 +277,12 @@ public sealed partial class SettingsStore : IDisposable
             ["panAndZoom"] = s.Bar.PanAndZoom, ["clipOptions"] = s.Bar.ClipOptions,
         };
         _file["tags"] = s.Tags.ToJson();
+        _file["textSize"] = s.TextSize;
+        _file["barSize"] = s.BarSize;
+        _file["readoutsFollowBar"] = s.ReadoutsFollowBar;
+        _file["timelineLabel"] = s.TimelineLabel.ToString();
+        _file["workspacesOn"] = s.WorkspacesOn;
+        _file["lastWorkspace"] = s.LastWorkspace;
         _file["bufferGb"] = s.BufferGb;
         _file["saveMode"] = s.SaveMode.ToString();
         _file["standardDepth"] = (int)s.StandardDepth;

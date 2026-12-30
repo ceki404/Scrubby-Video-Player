@@ -182,7 +182,7 @@ internal sealed class BarPreviewStandIn : Border
 }
 
 /// <summary>The settings window as the gallery, the checks and the pictures open it: with a made-up PC and the stand-in bar.</summary>
-internal sealed record SettingsDemo(SettingsWindow Window, SettingsStore Settings, KeyBindings Keys, FakePerformance Pc, BarPreviewStandIn Bar)
+internal sealed record SettingsDemo(SettingsWindow Window, SettingsStore Settings, KeyBindings Keys, FakePerformance Pc, BarPreviewStandIn Bar, WorkspaceStore Workspaces)
 {
     /// <summary>Folders the fake dialogs hand out and get; the checks read them.</summary>
     public string? NextFolder { get; set; }
@@ -195,11 +195,13 @@ internal sealed record SettingsDemo(SettingsWindow Window, SettingsStore Setting
         pc ??= FakePerformance.Card10();
         var bar = new BarPreviewStandIn();
         SettingsDemo? demo = null;
-        var window = new SettingsWindow(settings, keys, start => { demo!.DialogsStartedIn.Add(start); return demo.NextFolder; }, folder => demo!.ShownFolders.Add(folder), pc)
+        var workspaces = new WorkspaceStore(Path.Combine(settings.Current.PicturesFolder, "..", "..", "workspaces"), settings); // in the store's own temporary folder
+        var window = new SettingsWindow(settings, keys, start => { demo!.DialogsStartedIn.Add(start); return demo.NextFolder; }, folder => demo!.ShownFolders.Add(folder), pc, workspaces)
         {
             Owner = owner, PlaceAt = onScreen ? null : new Point(-20000, -20000), BarPreviewElement = bar, MonitorHdr = MonitorHdr.On,
         };
-        demo = new SettingsDemo(window, settings, keys, pc, bar);
+        demo = new SettingsDemo(window, settings, keys, pc, bar, workspaces);
+        window.Closed += (_, _) => workspaces.Dispose();
         window.BarPreviewChanged += (_, _) => bar.Show(window.BarPreview);
         bar.Show(window.BarPreview);
         window.Show();

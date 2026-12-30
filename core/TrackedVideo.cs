@@ -20,6 +20,8 @@ public record TrackedVideo
     public string Name => System.IO.Path.GetFileName(Path);
     public string FolderName => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(Path)) is { Length: > 0 } name
         ? name : System.IO.Path.GetDirectoryName(Path) ?? "";
+    /// <summary>The location line in Liked and Playlists: the full path of the folder the file is in.</summary>
+    public string FolderPath => System.IO.Path.GetDirectoryName(Path) ?? "";
 }
 
 /// <summary>

@@ -58,9 +58,18 @@ sealed partial class MainWindow
         }
         if (before != null && before.BufferGb != now.BufferGb)
             _player.SetBuffer(now.BufferGb is { } gb ? (long)(gb * BufferPlan.Gb) : _player.BufferLimits.Default);
+        if (before == null || (before.BarSize, before.ReadoutsFollowBar, before.TimelineLabel) != (now.BarSize, now.ReadoutsFollowBar, now.TimelineLabel)) ShowBarSizes();
+        if (before?.WorkspacesOn != now.WorkspacesOn) ShowWorkspaces();
         if (before?.Tags != now.Tags) _side.Tags = _moreMenu.Tags = now.Tags;
         ShowNeighbours();
         ShowViewState();
+    }
+
+    /// The bar's height changes with these, and the video's place with it: not while a step key is held.
+    void ShowBarSizes()
+    {
+        if (Motion.PutOff(ShowBarSizes)) return;
+        (_bar.BarSize, _bar.ReadoutsFollowBar, _bar.TimelineLabel) = (_applied.BarSize, _applied.ReadoutsFollowBar, _applied.TimelineLabel);
     }
 
     void OpenSettings()
@@ -68,7 +77,7 @@ sealed partial class MainWindow
         ReleaseSteps();
         if (_settingsWindow != null) { _settingsWindow.Activate(); return; }
         ControlsBar preview = ControlsBar.CreatePreview(); // the real bar as a picture, for Control bar setup
-        var window = _settingsWindow = new SettingsWindow(_settings, _keys, folder => ChooseFolder(folder), folder => ShowFolder(folder), _performance)
+        var window = _settingsWindow = new SettingsWindow(_settings, _keys, folder => ChooseFolder(folder), folder => ShowFolder(folder), _performance, _workspaces)
             { Owner = this, BarPreviewElement = preview, MonitorHdr = MonitorNow() };
         window.BarPreviewChanged += (_, _) => preview.ShowPreview(window.BarPreview);
         preview.ShowPreview(window.BarPreview);

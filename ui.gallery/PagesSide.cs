@@ -52,6 +52,7 @@ internal sealed class SideDemo : IDisposable
     public readonly LikedShelf Shelf;
     public readonly PlaylistStore Playlists;
     public readonly TagStore Tags;
+    public readonly NoteStore Notes;
     public TagSet TagSet = TagSet.Default.WithCount(5).WithName(0, "Forehand").WithName(1, "Backhand").WithName(2, "Serve").WithName(3, "Slow motion").WithName(4, "Keep");
     public string Open = "";
     public string Serve = "", Best = "";
@@ -65,6 +66,7 @@ internal sealed class SideDemo : IDisposable
         Shelf = new LikedShelf(data);
         Playlists = new PlaylistStore(data);
         Tags = new TagStore(data);
+        Notes = new NoteStore(data);
     }
 
     public string Video(string name) => Path.Combine(Folder, name);
@@ -94,6 +96,8 @@ internal sealed class SideDemo : IDisposable
         Tag(Video("IMG_4900.MOV"), 0, 1, 2, 3, 4);
         Tag(Video(LongName), 2, 4);
         Tag(beach, 3);
+        Notes.Set(beach, "Sunset, the last clip of the day");
+        Notes.Set(Open, "Second set");
 
         File.Delete(gone);
         File.Delete(lost);
@@ -111,7 +115,7 @@ internal sealed class SideDemo : IDisposable
     public SideMenu NewMenu(double width = Metrics.SideMenuWidth, SideMenuTab tab = SideMenuTab.Liked, PlaySource? playing = null, params string[] open)
     {
         var menu = new SideMenu { MenuWidth = width, Tags = TagSet, Tab = tab, ShowInExplorer = _ => { }, ChooseVideo = _ => null };
-        menu.Attach(List, Durations, Shelf, Playlists, Tags);
+        menu.Attach(List, Durations, Shelf, Playlists, Tags, Notes);
         menu.OpenPlaylists = open;
         menu.Playing = playing ?? PlaySource.Folder;
         return menu;
@@ -127,6 +131,12 @@ internal sealed class SideDemo : IDisposable
         await demo.Fill();
         var side = demo.NewMenu(open: demo.Serve);
         var top = new TopBar { FileName = Path.GetFileName(demo.Open), CaptionButtonsWidth = 0 };
+        IReadOnlyList<Workspace> workspaces = [new(Workspace.DefaultId, "Personal") { Icon = WorkspaceIcon.Home }, new("work", "Work") { Icon = WorkspaceIcon.Work, Colour = Accent.Sky }];
+        top.ShowWorkspaces(workspaces);
+        top.SideMenuWidth = side.MenuWidth;
+        top.WorkspaceChosen += (_, id) => top.ShowWorkspaces(workspaces, id);
+        side.MenuWidthChanged += (_, _) => top.SideMenuWidth = side.MenuWidth;
+        side.IsVisibleChanged += (_, _) => top.SideMenuWidth = side.IsVisible ? side.MenuWidth : 0;
         var more = new IconButton { Icon = "more", Label = "More", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 12, 0) };
         var bar = new Border { Height = 56, Child = more };
         bar.SetResourceReference(Border.BackgroundProperty, "bg");
@@ -176,6 +186,7 @@ internal sealed class SideDemo : IDisposable
         Shelf.Dispose();
         Playlists.Dispose();
         Tags.Dispose();
+        Notes.Dispose();
     }
 }
 
@@ -208,6 +219,17 @@ internal static class SideShots
         foreach (double width in new[] { 640.0, 1000, 1600 }) Save($"top-{width}", new TopBar { FileName = name }, width, Metrics.TopBarHeight);
         Save("top-150", new TopBar { FileName = name }, 1000, Metrics.TopBarHeight, 1.5);
         Save("top-no-video", new TopBar(), 1000, Metrics.TopBarHeight);
+        IReadOnlyList<Workspace> workspaces = [new(Workspace.DefaultId, "Personal") { Icon = WorkspaceIcon.Home }, new("work", "Work") { Icon = WorkspaceIcon.Work, Colour = Accent.Sky }];
+        foreach (var workspace in workspaces)
+        {
+            var top = new TopBar { FileName = name, SideMenuWidth = Metrics.SideMenuWidth };
+            top.ShowWorkspaces(workspaces, workspace.Id);
+            Save("top-workspace-" + workspace.Name.ToLowerInvariant(), top, 1000, Metrics.TopBarHeight);
+        }
+        var icons = new WrapPanel { Margin = new Thickness(12) };
+        foreach (var icon in Enum.GetValues<WorkspaceIcon>())
+            icons.Children.Add(new WorkspaceButton { Icon = WorkspaceButton.KindOf(icon), Content = WorkspaceButton.LabelOf(icon), Width = 110, Margin = new Thickness(4) });
+        Save("top-workspace-icons", icons, 380, 190, 3);
         Save("top-opening", new TopBar { OpeningName = name }, 1000, Metrics.TopBarHeight);
         Save("top-long-name-menu-unavailable", new TopBar { FileName = SideDemo.LongName, SideMenuAvailable = false }, 640, Metrics.TopBarHeight);
         var noticed = new TopBar { FileName = name };
@@ -258,6 +280,9 @@ internal static class SideShots
         side.PlaylistsList.FocusRow(side.TreeRows[2]);
         Drive.Pump();
         Photo("side-ring-on-tree-row");
+        side.PlaylistsList.FocusRow(side.TreeRows.First(r => r.HasNote));
+        Drive.Pump();
+        Photo("side-note-row-ring");
         side.TabStrip.TabButtons[1].Focus();
         Drive.Pump();
         Photo("side-ring-on-tab");

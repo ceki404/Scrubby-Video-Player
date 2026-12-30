@@ -9,6 +9,8 @@ namespace FramePlayer.Ui;
 /// <summary>Settings → Saving (DESIGN.md 6.9): how frames are saved, and the three folders.</summary>
 internal sealed class SavingSection : SectionView
 {
+    public const string WorkspacesNote = "Each workspace has its own liked videos, playlists, notes and save folders. Switch between them above the side menu. The folders above are those of the first workspace.";
+
     private readonly SettingsContext _context;
 
     public SavingSection(SettingsContext context) : base(SettingsSection.Saving)
@@ -24,11 +26,15 @@ internal sealed class SavingSection : SectionView
             Title = "Pictures", Rows = { SaveMode, Depth },
             Note = "Frames are saved as PNG at full video size, whatever the zoom. A video that is not HDR is always saved as a standard picture.",
         });
-        Pictures = Add(new FolderBlock(context, "Standard pictures", null, s => s.PicturesFolder, (s, folder) => s with { PicturesFolder = folder }));
+        Pictures = Add(new FolderBlock(context, "Standard pictures", null, () => settings.Current.PicturesFolder, folder => settings.Update(s => s with { PicturesFolder = folder })));
         Hdr = Add(new FolderBlock(context, "HDR pictures", "HDR pictures end in _hdr, so the two kinds are never mixed up.",
-            s => s.HdrFolder, (s, folder) => s with { HdrFolder = folder }));
+            () => settings.Current.HdrFolder, folder => settings.Update(s => s with { HdrFolder = folder })));
         Clips = Add(new FolderBlock(context, "Clips", "Clips are saved as HEVC video in an .mp4 file, exact to the frame, with sound and HDR kept.",
-            s => s.ClipsFolder, (s, folder) => s with { ClipsFolder = folder }));
+            () => settings.Current.ClipsFolder, folder => settings.Update(s => s with { ClipsFolder = folder })));
+        WorkspacesOn.Toggled += (_, _) => settings.Update(s => s with { WorkspacesOn = WorkspacesOn.IsOn });
+        SetUp.Click += (_, _) => context.OpenWorkspaces();
+        if (context.Workspaces != null)
+            Add(new Block { Title = "Workspaces", Rows = { SettingsParts.SwitchRow("Workspaces", WorkspacesOn), SetUp }, Note = WorkspacesNote });
         Refresh();
     }
 
@@ -37,6 +43,9 @@ internal sealed class SavingSection : SectionView
     public FolderBlock Pictures { get; }
     public FolderBlock Hdr { get; }
     public FolderBlock Clips { get; }
+    public Switch WorkspacesOn { get; } = new();
+    /// <summary>Opens the page of the workspaces; only there while they are on.</summary>
+    public Row SetUp { get; } = new() { Title = "Set up workspaces", ShowsChevron = true, IsClickable = true };
     public IEnumerable<FolderBlock> Folders => [Pictures, Hdr, Clips];
 
     public override void Refresh()
@@ -45,6 +54,9 @@ internal sealed class SavingSection : SectionView
         SaveMode.SelectedValue = s.SaveMode;
         Depth.SelectedValue = s.StandardDepth;
         foreach (var folder in Folders) folder.Refresh();
+        WorkspacesOn.IsOn = s.WorkspacesOn;
+        SetUp.Visibility = s.WorkspacesOn ? Visibility.Visible : Visibility.Collapsed;
+        SetUp.Value = _context.Workspaces?.Items.Count.ToString();
     }
 
     /// <summary>Folders are looked at again whenever the window gets the focus: a drive may have come or gone.</summary>
@@ -60,6 +72,7 @@ internal sealed class SavingSection : SectionView
         SettingId.PicturesFolder => new(Pictures.ChangeButton),
         SettingId.HdrFolder => new(Hdr.ChangeButton),
         SettingId.ClipsFolder => new(Clips.ChangeButton),
+        SettingId.Workspaces when _context.Workspaces != null => new(WorkspacesOn, Radius: -1),
         _ => null,
     };
 }
@@ -80,14 +93,17 @@ internal sealed class FolderBlock : Block
     public const string NotMadeTip = "This folder is made when the first file is saved";
     public const string NotFound = "This folder can't be found. Choose another one.";
 
-    private readonly SettingsContext _context;
-    private readonly Func<AppSettings, string> _get;
+    private readonly Func<string> _get;
+    private readonly Func<string?>? _sameAs;
     private readonly EllipsisText _path = new() { VerticalAlignment = VerticalAlignment.Center };
+    private string? _shown;
     private int _check;
 
-    public FolderBlock(SettingsContext context, string title, string? note, Func<AppSettings, string> get, Func<AppSettings, string, AppSettings> set)
+    /// <param name="sameAs">For a workspace: the name of the workspace whose folder it uses, null when it has its own (or needs one).</param>
+    /// <param name="reset">For a workspace: back to that folder.</param>
+    public FolderBlock(SettingsContext context, string title, string? note, Func<string> get, Action<string> set, Func<string?>? sameAs = null, Action? reset = null)
     {
-        (_context, _get) = (context, get);
+        (_get, _sameAs) = (get, sameAs);
         (Title, Note) = (title, note);
         var icon = new Icon { Kind = "folder", Size = Metrics.IconSize, VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(Icon.ForegroundProperty, "text-muted");
@@ -96,15 +112,19 @@ internal sealed class FolderBlock : Block
         System.Windows.Automation.AutomationProperties.SetName(ChangeButton, $"Change the folder for {title.ToLowerInvariant().Replace("hdr", "HDR")}");
         ChangeButton.Click += (_, _) =>
         {
-            if (context.ChooseFolder(Path) is { Length: > 0 } folder) context.Settings.Update(s => set(s, folder));
+            if (context.ChooseFolder(Path) is { Length: > 0 } folder) set(folder);
         };
         OpenLink.Click += (_, _) => context.ShowFolder(Path);
 
-        var row = new DockPanel { Height = Metrics.RowH, Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0) };
+        var row = new DockPanel { Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0) };
+        row.SetResourceReference(HeightProperty, "row-h");
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(ChangeButton, Dock.Right);
+        DockPanel.SetDock(ResetButton, Dock.Right);
+        ResetButton.Click += (_, _) => reset?.Invoke();
         row.Children.Add(icon);
         row.Children.Add(ChangeButton);
+        row.Children.Add(ResetButton);
         row.Children.Add(_path);
         Rows.Add(row);
         Link = OpenLink;
@@ -112,8 +132,12 @@ internal sealed class FolderBlock : Block
     }
 
     public KitButton ChangeButton { get; } = new() { Content = "Change…", VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>Only in a workspace with a folder of its own.</summary>
+    public RoundButton ResetButton { get; } = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Metrics.Space2, 0), Visibility = Visibility.Collapsed };
     public Link OpenLink { get; } = new() { Text = "Open folder", Kind = LinkKind.External };
-    public string Path => _get(_context.Settings.Current);
+    public string Path => _get();
+    /// <summary>The workspace has set this folder itself. Set by its page before Refresh.</summary>
+    public bool CanReset { get; set; }
     internal string ShownPath => _path.Text;
     internal EllipsisText PathElement => _path;
     internal FolderState State { get; private set; }
@@ -122,8 +146,11 @@ internal sealed class FolderBlock : Block
 
     public void Refresh()
     {
-        if (_path.Text == Path) return;
-        _path.Text = Path;
+        string? sameAs = _sameAs?.Invoke();
+        ResetButton.Visibility = CanReset ? Visibility.Visible : Visibility.Collapsed;
+        string text = sameAs is null ? Path : "Same as " + sameAs;
+        if (_path.Text == text && _shown == Path) return;
+        (_path.Text, _shown) = (text, Path);
         Show(FolderState.Exists); // until the look below says otherwise
         Check();
     }
@@ -154,7 +181,7 @@ internal sealed class FolderBlock : Block
     private void Show(FolderState state)
     {
         State = state;
-        _path.SetResourceReference(TextElement.ForegroundProperty, state == FolderState.Unreachable ? "danger" : "text");
+        _path.SetResourceReference(TextElement.ForegroundProperty, state == FolderState.Unreachable ? "danger" : _sameAs?.Invoke() is null ? "text" : "text-muted");
         Error = state == FolderState.Unreachable ? NotFound : null;
         bool open = state == FolderState.Exists;
         OpenLink.IsEnabled = open;

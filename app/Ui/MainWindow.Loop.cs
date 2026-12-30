@@ -61,7 +61,7 @@ sealed partial class MainWindow
             return;
         }
         (int first, int last) = (_loop.Start, _loop.End);
-        string folder = _settings.Current.ClipsFolder, from = PositionLabel.Format(index.Timeline, first), to = PositionLabel.Format(index.Timeline, last);
+        string folder = _workspaces.ActiveFolders.Clips, from = PositionLabel.Format(index.Timeline, first), to = PositionLabel.Format(index.Timeline, last);
         int turns = _player.View.Rotation / 90;
         void Show(double share)
         {

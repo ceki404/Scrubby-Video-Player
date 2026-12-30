@@ -21,10 +21,7 @@ sealed partial class MainWindow
         _bar.PreviousClicked += (_, _) => Run(PlayerAction.PreviousVideo);
         _bar.NextClicked += (_, _) => Run(PlayerAction.NextVideo);
         _player.Ended += OnEnded;
-        // The lists may change on other threads. After waiting input.
-        _folder.Changed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, ShowNeighbours);
-        _shelf.Changed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, ShowNeighbours);
-        _playlists.Changed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, ShowNeighbours);
+        _folder.Changed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, ShowNeighbours); // on another thread; after waiting input
     }
 
     /// The open video is played from this list from now on.

@@ -17,8 +17,7 @@ public enum LoopHandle { None, Start, End }
 /// </summary>
 public sealed class TimelineBar : SliderBase
 {
-    private const double LabelZone = 20, Middle = LabelZone + Metrics.TimelineHeight / 2, Inset = 3;
-    private const double LabelTop = 2, LabelHeight = 18, LabelSize = 13, BandHeight = 12;
+    private const double Inset = 3, LabelTop = 2, BandHeight = 12;
     /// <summary>How far a handle's hit zone reaches away from the range, and into it.</summary>
     private const double ZoneOut = 10, ZoneIn = 4;
 
@@ -28,11 +27,13 @@ public sealed class TimelineBar : SliderBase
     private readonly DrawingVisual _track, _band, _filled, _pointer, _handles, _thumb, _label;
     private int _frameCount, _value, _dragStart;
     private double _thumbX = double.NaN, _trackHeight = 4, _labelWidth, _labelLeft, _grab;
+    private double _labelScale = 1;
     private double? _pointerX;
     private LoopRange? _loop, _loopAtDragStart;
     private LoopHandle _handle;
     private ButtonTint _loopTint;
     private string? _labelText;
+    private Func<int, string>? _textOf;
     private GlyphTypeface? _face;
     private bool _ring;
 
@@ -57,7 +58,15 @@ public sealed class TimelineBar : SliderBase
     public event EventHandler<LoopRange>? LoopChanged;
 
     /// <summary>Text for the hover label, e.g. frame => PositionLabel.Format(timeline, frame).</summary>
-    public Func<int, string>? LabelText { get; set; }
+    public Func<int, string>? LabelText
+    {
+        get => _textOf;
+        set
+        {
+            _textOf = value;
+            ShowPointer();
+        }
+    }
 
     /// <summary>0 = no video.</summary>
     public int FrameCount
@@ -110,6 +119,25 @@ public sealed class TimelineBar : SliderBase
             DrawLoop();
         }
     }
+
+    /// <summary>Another size for the label's text; the zone above the track grows with it, and is never lower than 20.</summary>
+    internal double LabelScale
+    {
+        get => _labelScale;
+        set
+        {
+            if (value == _labelScale) return;
+            _labelScale = value;
+            Height = LabelZone + Metrics.TimelineHeight;
+            Redraw();
+        }
+    }
+
+    /// <summary>The middle of the track, from the top.</summary>
+    internal double Middle => LabelZone + Metrics.TimelineHeight / 2;
+    private double LabelZone => Math.Max(20, LabelTop + LabelHeight);
+    private double LabelHeight => 18 * _labelScale;
+    private double LabelSize => 13 * _labelScale;
 
     /// <summary>The handle being dragged.</summary>
     public LoopHandle DraggedHandle => _handle;

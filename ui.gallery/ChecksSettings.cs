@@ -202,13 +202,13 @@ internal static partial class Checks
         window.Search.Text = "  CRUB ";
         Drive.Pump();
         Same("any capitals, anywhere in a word",
-            Results(), "Appearance: Frame scrubbing = On | Keyboard shortcuts: 3× scrub = Ctrl+A, Ctrl+D | About: About Scrubby = Version 1.0.0");
+            Results(), "Appearance: Frame scrubbing = On | Keyboard shortcuts: 3× scrub = Ctrl+A, Ctrl+D | About: About Scrubby = Version 1.1.0");
         window.Search.Text = "folder clips";
         Same("every word must fit", Results(), $"Saving: Clips folder = {demo.Settings.Current.ClipsFolder}");
         window.Search.Text = "space";
-        Same("a shortcut by the name of its key", Results(), "Keyboard shortcuts: Play or pause = Space");
+        Same("a shortcut by the name of its key", Results(), "Saving: Workspaces = Off | Keyboard shortcuts: Play or pause = Space");
         window.Search.Text = "bar";
-        Same("values of Appearance lines", Results(), "Appearance: Control bar setup = 3 of 4 on");
+        Same("values of Appearance lines", Results(), "Playback: Control bar setup = 3 of 4 on | Appearance: Control bar size = 100\u00A0%, Read-outs follow the control bar size = On, Control bar setup = 3 of 4 on");
         window.Search.Text = "tag";
         Same("a line without a value", Results(), "Appearance: Number of tags = 4, Tag names and colours = ");
         window.Search.Text = "buffer";
@@ -253,12 +253,12 @@ internal static partial class Checks
             string kind = target switch { Switch => "switch", DropDown => "drop-down", KeyField => "key field", Slider => "slider", TextBox => "text box", Row { IsClickable: false } => "line", KitButton => "button", _ => "line" };
             string wanted = line.Id switch
             {
-                SettingId.SkipBack or SettingId.SkipForward or SettingId.Theme or SettingId.SaveMode or SettingId.StandardDepth => "drop-down",
+                SettingId.SkipBack or SettingId.SkipForward or SettingId.Theme or SettingId.TimelineLabel or SettingId.SaveMode or SettingId.StandardDepth => "drop-down",
                 SettingId.SubtitlesByDefault or SettingId.SmartReset or SettingId.ViewInHdr => "switch",
-                SettingId.FrameScrubbing or SettingId.FrameStamp or SettingId.PanAndZoom or SettingId.ClipOptions => "switch",
-                SettingId.Accent or SettingId.BarSetup or SettingId.BufferTest or SettingId.PicturesFolder or SettingId.HdrFolder or SettingId.ClipsFolder => "button",
+                SettingId.FrameScrubbing or SettingId.FrameStamp or SettingId.PanAndZoom or SettingId.ClipOptions or SettingId.ReadoutsFollowBar or SettingId.Workspaces => "switch",
+                SettingId.Accent or SettingId.BarSetup or SettingId.BarSetupLink or SettingId.BufferTest or SettingId.PicturesFolder or SettingId.HdrFolder or SettingId.ClipsFolder => "button",
                 SettingId.TagList => "text box",
-                SettingId.BufferSize => "slider",
+                SettingId.BufferSize or SettingId.TextSize or SettingId.BarSize => "slider",
                 SettingId.Shortcut => "key field",
                 _ => "line",
             };
@@ -291,7 +291,7 @@ internal static partial class Checks
         var view = SectionOf<PlaybackSection>(demo, SettingsSection.Playback);
         var blocks = BlocksOf(view).ToList();
         SameList("blocks and lines", blocks.Select(b => $"{b.Title}: {RowTitles(b)}"),
-            "Skipping: Skip back, Skip forward", "Subtitles: Show subtitles when a video has them", "Resetting the view: Smart reset", "HDR: View in HDR, This monitor");
+            "Skipping: Skip back, Skip forward, Control bar setup", "Subtitles: Show subtitles when a video has them", "Resetting the view: Smart reset", "HDR: View in HDR, This monitor");
         SameList("notes", blocks.Select(b => b.Note ?? ""),
             "How far the skip keys jump. A playing video keeps playing.",
             "Subtitles come from the video file or from a subtitle file with the same name next to it. You can switch them for each video in the … menu.",
@@ -313,6 +313,11 @@ internal static partial class Checks
         demo.Settings.Update(x => x with { SubtitlesByDefault = false, SmartReset = false, ViewInHdr = true, SkipBackSeconds = 15 });
         Same("changes from outside show", (view.Subtitles.IsOn, view.SmartReset.IsOn, view.ViewInHdr.IsOn, view.SkipBack.Value), (false, false, true, "15 seconds"));
 
+        Same("bar row: the same as in Appearance", (view.BarSetup.Value, view.BarSetup.ShowsChevron, view.BarSetup.IsClickable), ("3 of 4 on", true, true));
+        Drive.Click(view.BarSetup);
+        Check("bar row: a click opens Control bar setup", demo.Window.IsBarSetupOpen && demo.Window.ShownTitle == "Control bar setup");
+        view = SectionOf<PlaybackSection>(demo, SettingsSection.Playback);
+
         Same("this monitor: HDR is on", view.MonitorText, "HDR is on");
         demo.Window.MonitorHdr = MonitorHdr.Off;
         Same("this monitor: HDR is off", view.MonitorText, "HDR is off");
@@ -330,8 +335,8 @@ internal static partial class Checks
         var window = demo.Window;
         var view = SectionOf<AppearanceSection>(demo, SettingsSection.Appearance);
         var blocks = BlocksOf(view).ToList();
-        SameList("blocks and lines", blocks.Select(b => $"{b.Title}: {RowTitles(b)}"), "Theme: Theme, Accent colour", "Controls bar: Control bar setup", "Tags: Number of tags");
-        SameList("notes", blocks.Select(b => b.Note ?? ""), "The video area stays black in both themes.", "Choose which parts the controls bar shows.",
+        SameList("blocks and lines", blocks.Select(b => $"{b.Title}: {RowTitles(b)}"), "Theme: Theme, Accent colour", "Sizes: Read-outs follow the control bar size", "Controls bar: Control bar setup, Timeline label", "Tags: Number of tags");
+        SameList("notes", blocks.Select(b => b.Note ?? ""), "The video area stays black in both themes.", AppearanceSection.SizesNote, AppearanceSection.BarNote,
             "Tags mark videos in the lists with a small coloured flag. Lowering the number hides the higher tags and keeps their marks.");
         SameList("theme choices", view.ThemeChoice.Items.Select(i => i.Text), "Dark", "Light");
 
@@ -365,8 +370,14 @@ internal static partial class Checks
         demo.Settings.Update(s => s with { Bar = BarParts.Default });
         Drive.Click(view.BarSetup);
         Check("bar row: a click opens Control bar setup", window.IsBarSetupOpen && window.ShownTitle == "Control bar setup");
-        window.CloseBarSetup();
+        window.ClosePage();
         Drive.Pump();
+
+        // Timeline label.
+        SameList("timeline label: choices", view.TimelineLabel.Items.Select(i => i.Text), "Frame stamp", "Time", "Both");
+        Same("timeline label: the frame stamp by default", view.TimelineLabel.Value, "Frame stamp");
+        ChooseByKeys(view.TimelineLabel, 2);
+        Same("timeline label: stored", demo.Settings.Current.TimelineLabel, TimelineLabel.Both);
 
         // Tags: the number.
         List<TagRow> Shown() => [.. view.TagRows.Where(r => r.Visibility == Visibility.Visible)];
@@ -451,12 +462,12 @@ internal static partial class Checks
         var demo = OpenSettings("saving");
         var view = SectionOf<SavingSection>(demo, SettingsSection.Saving);
         var blocks = BlocksOf(view).ToList();
-        SameList("blocks", blocks.Select(b => b.Title ?? ""), "Pictures", "Standard pictures", "HDR pictures", "Clips");
+        SameList("blocks", blocks.Select(b => b.Title ?? ""), "Pictures", "Standard pictures", "HDR pictures", "Clips", "Workspaces");
         Same("Pictures: lines", RowTitles(blocks[0]), "Save frames as, Standard colour depth");
         SameList("notes", blocks.Select(b => b.Note ?? "-"),
             "Frames are saved as PNG at full video size, whatever the zoom. A video that is not HDR is always saved as a standard picture.", "-",
             "HDR pictures end in _hdr, so the two kinds are never mixed up.",
-            "Clips are saved as HEVC video in an .mp4 file, exact to the frame, with sound and HDR kept.");
+            "Clips are saved as HEVC video in an .mp4 file, exact to the frame, with sound and HDR kept.", SavingSection.WorkspacesNote);
         SameList("Save frames as: choices", view.SaveMode.Items.Select(i => i.Text), "Standard", "HDR", "Both");
         SameList("Standard colour depth: choices", view.Depth.Items.Select(i => i.Text), "8-bit", "16-bit");
         Same("defaults", (view.SaveMode.Value, view.Depth.Value), ("Standard", "8-bit"));
@@ -534,7 +545,7 @@ internal static partial class Checks
         var view = SectionOf<AboutSection>(demo, SettingsSection.About);
         var blocks = BlocksOf(view).ToList();
         SameList("block titles", blocks.Select(b => b.Title ?? "-"), "About", "Why I made this", "-");
-        SameList("About rows", blocks[0].Rows.OfType<Row>().Select(r => $"{r.Title} · {r.Value}"), "Scrubby · Version 1.0.0", "Made by · ceki404", "Coded with AI · Yes", "Uses AI to run · No");
+        SameList("About rows", blocks[0].Rows.OfType<Row>().Select(r => $"{r.Title} · {r.Value}"), "Scrubby · Version 1.1.0", "Made by · ceki404", "Coded with AI · Yes", "Uses AI to run · No");
         Same("version from AppInfo", blocks[0].Rows.OfType<Row>().First().Value, "Version " + AppInfo.Version);
         Check("outside link under block 1", blocks[0].Link == view.GitHub && view.GitHub.Text == "ceki404 on GitHub" && view.GitHub.Kind == LinkKind.External && view.GitHub.Url == "https://github.com/ceki404");
         var opened = new List<string>();
@@ -591,7 +602,7 @@ internal static partial class Checks
         }
 
         var playback = SectionOf<PlaybackSection>(demo, SettingsSection.Playback);
-        Stops("Playback", Round(), playback.SkipBack, playback.SkipForward, playback.Subtitles, playback.SmartReset, playback.ViewInHdr);
+        Stops("Playback", Round(), playback.SkipBack, playback.SkipForward, playback.BarSetup, playback.Subtitles, playback.SmartReset, playback.ViewInHdr);
         playback.Subtitles.Focus();
         Drive.Press(playback.Subtitles, Key.Space);
         Check("Playback: Space flips the focused switch", demo.Settings.Current.SubtitlesByDefault);
@@ -602,7 +613,7 @@ internal static partial class Checks
         Check("section list: Down opens Appearance and the focus follows", window.Section == SettingsSection.Appearance && window.SectionRows[1].IsKeyboardFocused);
 
         var appearance = (AppearanceSection)window.View(SettingsSection.Appearance);
-        Stops("Appearance", Round(), appearance.ThemeChoice, appearance.Swatches.Swatches.First(x => x.IsSelected), appearance.BarSetup, appearance.TagCountRow,
+        Stops("Appearance", Round(), appearance.ThemeChoice, appearance.Swatches.Swatches.First(x => x.IsSelected), appearance.TextSize, appearance.BarSize, appearance.ReadoutsFollowBar, appearance.BarSetup, appearance.TimelineLabel, appearance.TagCountRow,
             appearance.TagRows[0].NameField.Box, appearance.TagRows[0].ColourButton, appearance.TagRows[1].NameField.Box, appearance.TagRows[1].ColourButton);
         appearance.TagCountRow.Focus();
         Drive.Key(appearance.TagCountRow, Key.Right);
@@ -636,11 +647,11 @@ internal static partial class Checks
 
         var saving = SectionOf<SavingSection>(demo, SettingsSection.Saving);
         foreach (var folder in saving.Folders) await folder.Checking;
-        Stops("Saving", Round(), saving.SaveMode, saving.Depth, saving.Pictures.ChangeButton, saving.Hdr.ChangeButton, saving.Clips.ChangeButton);
+        Stops("Saving", Round(), saving.SaveMode, saving.Depth, saving.Pictures.ChangeButton, saving.Hdr.ChangeButton, saving.Clips.ChangeButton, saving.WorkspacesOn);
         Directory.CreateDirectory(saving.Pictures.Path);
         saving.OnWindowActivated();
         await saving.Pictures.Checking;
-        Stops("Saving, a folder that exists", Round(), saving.SaveMode, saving.Depth, saving.Pictures.ChangeButton, saving.Pictures.OpenLink, saving.Hdr.ChangeButton, saving.Clips.ChangeButton);
+        Stops("Saving, a folder that exists", Round(), saving.SaveMode, saving.Depth, saving.Pictures.ChangeButton, saving.Pictures.OpenLink, saving.Hdr.ChangeButton, saving.Clips.ChangeButton, saving.WorkspacesOn);
 
         var keys = SectionOf<KeysSection>(demo, SettingsSection.KeyboardShortcuts);
         Stops("Keyboard shortcuts", Round(), [.. PlayerActions.All.Select(a => keys.Line(a.Action).Field)]);

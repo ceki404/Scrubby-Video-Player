@@ -20,7 +20,8 @@ internal sealed class PlaybackSection : SectionView
         SmartReset.Toggled += (_, _) => settings.Update(s => s with { SmartReset = SmartReset.IsOn });
         ViewInHdr.Toggled += (_, _) => settings.Update(s => s with { ViewInHdr = ViewInHdr.IsOn });
 
-        Add(new Block { Title = "Skipping", Rows = { SkipBack, SkipForward }, Note = "How far the skip keys jump. A playing video keeps playing." });
+        BarSetup.Click += (_, _) => context.OpenBarSetup();
+        Add(new Block { Title = "Skipping", Rows = { SkipBack, SkipForward, BarSetup }, Note = "How far the skip keys jump. A playing video keeps playing." });
         Add(new Block
         {
             Title = "Subtitles", Rows = { SettingsParts.SwitchRow("Show subtitles when a video has them", Subtitles) },
@@ -41,6 +42,8 @@ internal sealed class PlaybackSection : SectionView
 
     public DropDown SkipBack { get; }
     public DropDown SkipForward { get; }
+    /// <summary>The way to Control bar setup from here: the same row as in Appearance.</summary>
+    public Row BarSetup { get; } = new() { Title = SettingsIndex.BarSetupTitle, Value = "", ShowsChevron = true, IsClickable = true };
     public Switch Subtitles { get; } = new();
     public Switch SmartReset { get; } = new();
     public Switch ViewInHdr { get; } = new();
@@ -51,6 +54,7 @@ internal sealed class PlaybackSection : SectionView
         var s = _context.Settings.Current;
         SkipBack.SelectedValue = s.SkipBackSeconds;
         SkipForward.SelectedValue = s.SkipForwardSeconds;
+        BarSetup.Value = SettingsText.BarCount(s.Bar);
         Subtitles.IsOn = s.SubtitlesByDefault;
         SmartReset.IsOn = s.SmartReset;
         ViewInHdr.IsOn = s.ViewInHdr;
@@ -61,6 +65,7 @@ internal sealed class PlaybackSection : SectionView
     {
         SettingId.SkipBack => new(SkipBack, Inside: true),
         SettingId.SkipForward => new(SkipForward, Inside: true),
+        SettingId.BarSetupLink => new(BarSetup, Inside: true),
         SettingId.SubtitlesByDefault => new(Subtitles, Radius: -1),
         SettingId.SmartReset => new(SmartReset, Radius: -1),
         SettingId.ViewInHdr => new(ViewInHdr, Radius: -1),

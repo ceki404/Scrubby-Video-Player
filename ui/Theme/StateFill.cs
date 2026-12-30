@@ -35,6 +35,9 @@ public sealed class StateFill : Border
             : fill.RestFill;
     }
 
+    /// <summary>The whole rectangle takes the mouse, also at rest, when nothing is drawn: what lights up is what reacts.</summary>
+    protected override HitTestResult HitTestCore(PointHitTestParameters hitTestParameters) => new PointHitTestResult(this, hitTestParameters.HitPoint);
+
     /// <summary>The fill set or inherited; where no surface is marked at all, that of "bg".</summary>
     private Brush? Of(DependencyProperty property, SurfaceKind fallback, bool pressed)
     {

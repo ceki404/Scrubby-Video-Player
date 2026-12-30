@@ -44,6 +44,30 @@ internal static class LabelTests
             Equal("m04s51f011", PositionLabel.Total(clip));
             Equal("m––s––f–––", PositionLabel.Total(new FrameTimeline([], 1, 60)));
         });
+        Test("time: m:ss.mmm, rounded down, always in the second of the label", () =>
+        {
+            Equal("0:00.000", PositionLabel.Time(clip, 0));
+            Equal("0:00.016", PositionLabel.Time(clip, 1));
+            Equal("4:51.183", PositionLabel.Time(clip, clip.FrameCount - 1));
+            Equal("0:00.992", PositionLabel.Time(fast, 119)); // 119 / 119.95 s
+            Same(["0:00.000", "0:00.033", "0:00.999", "0:01.000", "0:03.000", "0:03.500"], Enumerable.Range(0, 6).Select(i => PositionLabel.Time(variable, i)));
+            foreach (var t in new IFrameTimeline[] { clip, fast, variable })
+                for (int i = 0; i < t.FrameCount; i++) Equal((long)t.Locate(i).Second, t.MillisecondsAt(i) / 1000);
+        });
+        Test("time: hours only when the video is an hour or longer", () =>
+        {
+            Equal("0:00:00.000", PositionLabel.Time(sixty, 0));
+            Equal("0:02:14.616", PositionLabel.Time(sixty, 134 * 60 + 37));
+            Equal("1:02:14.183", PositionLabel.Time(sixty, sixty.FrameCount - 1));
+            Equal("59:59.000", PositionLabel.Time(FrameTimeline.ConstantRate(3600, 1, 1), 3599));
+            Equal("0:59:59.000", PositionLabel.Time(FrameTimeline.ConstantRate(3601, 1, 1), 3599));
+        });
+        Test("timeline label: stamp, time or both; only the time while the stamp is switched off", () =>
+        {
+            string Shown(TimelineLabel choice, bool stamp) => PositionLabel.ForTimeline(clip, 61, choice, stamp);
+            Same(["m00s01f001", "0:01.016", "m00s01f001 · 0:01.016"], Enum.GetValues<TimelineLabel>().Select(c => Shown(c, true)));
+            Same(["0:01.016", "0:01.016", "0:01.016"], Enum.GetValues<TimelineLabel>().Select(c => Shown(c, false)));
+        });
         Test("label: every frame's label parses back to the same frame", () =>
         {
             foreach (var t in new IFrameTimeline[] { clip, fast, variable })

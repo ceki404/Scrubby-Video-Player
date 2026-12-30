@@ -20,53 +20,53 @@
         <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="TextElement.FontFamily" Value="{DynamicResource font-sans}" />
-        <Setter Property="TextElement.FontSize" Value="15" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-15}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource text}" />
     </Style>
 
     <Style x:Key="body" TargetType="FrameworkElement">
         <Setter Property="TextElement.FontFamily" Value="{DynamicResource font-sans}" />
-        <Setter Property="TextElement.FontSize" Value="15" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-15}" />
         <Setter Property="TextElement.FontWeight" Value="Regular" />
-        <Setter Property="Block.LineHeight" Value="22" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-22}" />
         <Setter Property="Block.LineStackingStrategy" Value="BlockLineHeight" />
     </Style>
     <Style x:Key="body-strong" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
         <Setter Property="TextElement.FontWeight" Value="Medium" />
     </Style>
     <Style x:Key="title-lg" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
-        <Setter Property="TextElement.FontSize" Value="28" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-28}" />
         <Setter Property="TextElement.FontWeight" Value="Bold" />
-        <Setter Property="Block.LineHeight" Value="34" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-34}" />
     </Style>
     <Style x:Key="title" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
-        <Setter Property="TextElement.FontSize" Value="20" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-20}" />
         <Setter Property="TextElement.FontWeight" Value="Medium" />
-        <Setter Property="Block.LineHeight" Value="26" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-26}" />
     </Style>
     <Style x:Key="note" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
-        <Setter Property="TextElement.FontSize" Value="13" />
-        <Setter Property="Block.LineHeight" Value="18" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-13}" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-18}" />
     </Style>
     <Style x:Key="section" TargetType="FrameworkElement" BasedOn="{StaticResource note}">
         <Setter Property="TextElement.FontWeight" Value="Medium" />
     </Style>
     <Style x:Key="caption" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
-        <Setter Property="TextElement.FontSize" Value="12" />
-        <Setter Property="Block.LineHeight" Value="16" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-12}" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-16}" />
     </Style>
     <Style x:Key="readout" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
         <Setter Property="TextElement.FontFamily" Value="{DynamicResource font-mono}" />
         <Setter Property="TextElement.FontWeight" Value="Medium" />
     </Style>
     <Style x:Key="readout-lg" TargetType="FrameworkElement" BasedOn="{StaticResource readout}">
-        <Setter Property="TextElement.FontSize" Value="28" />
-        <Setter Property="Block.LineHeight" Value="32" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-28}" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-32}" />
     </Style>
     <Style x:Key="code" TargetType="FrameworkElement" BasedOn="{StaticResource body}">
         <Setter Property="TextElement.FontFamily" Value="{DynamicResource font-mono}" />
-        <Setter Property="TextElement.FontSize" Value="13" />
-        <Setter Property="Block.LineHeight" Value="18" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource font-13}" />
+        <Setter Property="Block.LineHeight" Value="{DynamicResource line-18}" />
     </Style>
 
     <!-- ===== Focus rings (DESIGN.md 2.2): solid 2 in "focus", 2 away from the control, corner radius = the control's
@@ -159,7 +159,7 @@
 
     <!-- Plain: outline in "border". -->
     <Style x:Key="button" TargetType="ui:KitButton">
-        <Setter Property="Height" Value="{x:Static ui:Metrics.ControlH}" />
+        <Setter Property="Height" Value="{DynamicResource control-h}" />
         <Setter Property="MinWidth" Value="{x:Static ui:Metrics.ButtonMinWidth}" />
         <Setter Property="Padding" Value="{x:Static ui:Metrics.TextButtonPadding}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource focus-ring}" />
@@ -189,6 +189,41 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource accent}" />
     </Style>
+    <!-- The workspace selector of the top bar: icon, name, chevron on a filled button. Background is the workspace's
+         colour, laid over the fill at TintStrength. -->
+    <Style TargetType="ui:WorkspaceButton" BasedOn="{StaticResource button}">
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="MinHeight" Value="{x:Static ui:Metrics.IconButton}" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:WorkspaceButton">
+                    <Grid>
+                        <ui:StateFill CornerRadius="{x:Static ui:Metrics.RadiusMd}" RestFill="{DynamicResource block}" HoverFill="{DynamicResource block-hover}" PressedFill="{DynamicResource block-pressed}"
+                                      IsHot="{TemplateBinding IsMouseOver}" IsDown="{TemplateBinding IsPressed}" />
+                        <Border x:Name="Colour" CornerRadius="{x:Static ui:Metrics.RadiusMd}" Background="{TemplateBinding Background}" Opacity="{x:Static ui:WorkspaceButton.TintStrength}" IsHitTestVisible="False" />
+                        <Border x:Name="Edge" CornerRadius="{x:Static ui:Metrics.RadiusMd}" BorderThickness="0" IsHitTestVisible="False" />
+                        <DockPanel Margin="8,0">
+                            <ui:Icon x:Name="Lead" DockPanel.Dock="Left" Kind="{TemplateBinding Icon}" Foreground="{TemplateBinding Foreground}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <ui:Icon DockPanel.Dock="Right" Kind="chevron-down" Size="16" Foreground="{TemplateBinding Foreground}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                            <ui:EllipsisText x:Name="Label" Text="{TemplateBinding Content}" AtEnd="True" HasTip="False" Style="{DynamicResource body}" TextElement.Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                        </DockPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="Lead" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Path=(ui:Theme.Contrast)}" Value="True">
+                            <Setter TargetName="Colour" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource text}" />
+                            <Setter TargetName="Edge" Property="BorderThickness" Value="1" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- Danger: removes for good. Never filled. -->
     <Style x:Key="button-danger" TargetType="ui:KitButton" BasedOn="{StaticResource button}">
         <Setter Property="BorderBrush" Value="{DynamicResource danger}" />
@@ -203,12 +238,12 @@
     </Style>
     <!-- Small: inside notices, missing rows, the test. -->
     <Style x:Key="button-small" TargetType="ui:KitButton" BasedOn="{StaticResource button}">
-        <Setter Property="Height" Value="{x:Static ui:Metrics.SmallButtonHeight}" />
+        <Setter Property="Height" Value="{DynamicResource small-button-h}" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="Padding" Value="{x:Static ui:Metrics.SmallButtonPadding}" />
     </Style>
     <Style x:Key="button-small-quiet" TargetType="ui:KitButton" BasedOn="{StaticResource button-quiet}">
-        <Setter Property="Height" Value="{x:Static ui:Metrics.SmallButtonHeight}" />
+        <Setter Property="Height" Value="{DynamicResource small-button-h}" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="Padding" Value="{x:Static ui:Metrics.SmallButtonPadding}" />
     </Style>
@@ -334,7 +369,7 @@
                 <ControlTemplate TargetType="ContextMenu">
                     <ui:PopupFrame CornerRadius="{x:Static ui:Metrics.RadiusLg}" Padding="0,6">
                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"
-                                    MinWidth="{x:Static ui:Metrics.MenuMinWidth}" MaxWidth="{x:Static ui:Metrics.MenuMaxWidth}" />
+                                    MinWidth="{x:Static ui:Metrics.MenuMinWidth}" MaxWidth="{DynamicResource menu-w}" />
                     </ui:PopupFrame>
                 </ControlTemplate>
             </Setter.Value>
@@ -342,7 +377,7 @@
     </Style>
     <Style TargetType="MenuItem">
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Height" Value="{x:Static ui:Metrics.MenuItem}" />
+        <Setter Property="Height" Value="{DynamicResource row-h-dense}" />
         <Setter Property="Foreground" Value="{DynamicResource text}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource focus-ring-inside}" />
         <Setter Property="Template">
@@ -506,7 +541,7 @@
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="AllowDrop" Value="False" />
         <Setter Property="FontFamily" Value="{DynamicResource font-sans}" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="{DynamicResource font-15}" />
         <Setter Property="Foreground" Value="{DynamicResource text}" />
         <Setter Property="CaretBrush" Value="{DynamicResource text}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource accent-tint}" />
@@ -599,7 +634,7 @@
     <Style TargetType="ui:KeyField">
         <Setter Property="Foreground" Value="{DynamicResource text}" />
         <Setter Property="Width" Value="148" />
-        <Setter Property="Height" Value="{x:Static ui:Metrics.ControlH}" />
+        <Setter Property="Height" Value="{DynamicResource control-h}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource focus-ring}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -659,7 +694,7 @@
     <!-- Row of a block (DESIGN.md 2.4). Its parts are built in Block.cs. -->
     <Style x:Key="row" TargetType="ui:Row">
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="MinHeight" Value="{x:Static ui:Metrics.RowH}" />
+        <Setter Property="MinHeight" Value="{DynamicResource row-h}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource focus-ring-inside}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -766,7 +801,7 @@
     <!-- One tab of Tabs (DESIGN.md 2.18). Background is set while it is the chosen one. -->
     <Style x:Key="tab" TargetType="ui:KitButton">
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Height" Value="{x:Static ui:Metrics.TabStrip}" />
+        <Setter Property="Height" Value="{DynamicResource tab-h}" />
         <Setter Property="MinWidth" Value="{x:Static ui:Metrics.TabMinWidth}" />
         <Setter Property="Background" Value="{x:Null}" />
         <Setter Property="Foreground" Value="{DynamicResource text-muted}" />
@@ -803,7 +838,7 @@
     <!-- A section title inside a menu. -->
     <Style x:Key="menu-title" TargetType="ui:MenuTitle">
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Height" Value="{x:Static ui:Metrics.MenuTitle}" />
+        <Setter Property="Height" Value="{DynamicResource title-row-h}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>

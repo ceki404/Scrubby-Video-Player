@@ -24,6 +24,7 @@ public sealed class DropDown : Row
     private const int MostRows = 8;
 
     private readonly StackPanel _list = new() { MinWidth = Metrics.DropDownMinWidth };
+    private readonly ThinScrollViewer _scroll;
     private readonly PopupFrame _frame;
     private readonly Popup _popup;
     private IReadOnlyList<DropDownItem> _items = [];
@@ -35,11 +36,16 @@ public sealed class DropDown : Row
         ChevronElement.Kind = "chevron-down";
         ShowsChevron = true;
         IsClickable = true;
-        _frame = new PopupFrame { Padding = new Thickness(0, Metrics.MenuPadding, 0, Metrics.MenuPadding), Content = new ThinScrollViewer { Content = _list, MaxHeight = MostRows * Metrics.MenuItem } };
+        _scroll = new ThinScrollViewer { Content = _list };
+        _frame = new PopupFrame { Padding = new Thickness(0, Metrics.MenuPadding, 0, Metrics.MenuPadding), Content = _scroll };
         _popup = new Popup { AllowsTransparency = true, StaysOpen = true, PlacementTarget = this, Placement = PlacementMode.Custom, Child = _frame };
         _popup.CustomPopupPlacementCallback = Place;
         _popup.Opened += (_, _) => Motion.FadeIn(_frame);
         AddLogicalChild(_popup); // so the list has the colours of where the row stands
+        // Being its logical child, the list also passes its mouse events on to this row, which would take the mouse
+        // for itself on a press; the release then never reached the choice under the pointer.
+        _frame.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        _frame.MouseLeftButtonUp += (_, e) => e.Handled = true;
         Unloaded += (_, _) => IsOpen = false;
         IsKeyboardFocusedChanged += (_, _) =>
         {
@@ -93,7 +99,11 @@ public sealed class DropDown : Row
         set
         {
             if (value == _popup.IsOpen || (value && (_items.Count == 0 || !IsEnabled))) return;
-            if (value) FillList();
+            if (value)
+            {
+                _scroll.MaxHeight = MostRows * (double)Theme.Resource("row-h-dense");
+                FillList();
+            }
             _popup.IsOpen = value;
             Watch(value);
             UIElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty,
@@ -203,7 +213,7 @@ public sealed class DropDown : Row
 
     private void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!IsMouseOver) IsOpen = false;
+        if (!IsMouseOver && !_frame.IsMouseOver) IsOpen = false;
     }
 
     private void OnWindowLeft(object? sender, EventArgs e) => IsOpen = false;
@@ -229,7 +239,7 @@ public sealed class DropDown : Row
         {
             Index = index;
             IsCurrent = isCurrent;
-            Height = Metrics.MenuItem;
+            SetResourceReference(HeightProperty, "row-h-dense");
             Background = Brushes.Transparent;
             var text = new TextBlock { Text = item.Text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             text.SetResourceReference(StyleProperty, "body");

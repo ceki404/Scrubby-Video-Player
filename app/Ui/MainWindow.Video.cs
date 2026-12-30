@@ -148,8 +148,9 @@ sealed partial class MainWindow
     async void CheckLiked()
     {
         if (_open is not { } path) return;
-        bool liked = await Task.Run(() => _shelf.IsLiked(path));
-        if (path == _open && _bar.IsLiked != liked) _bar.IsLiked = liked;
+        LikedShelf shelf = _shelf;
+        bool liked = await Task.Run(() => shelf.IsLiked(path));
+        if (path == _open && shelf == _shelf && _bar.IsLiked != liked) _bar.IsLiked = liked;
     }
 
     // ---- saving ----
@@ -159,7 +160,8 @@ sealed partial class MainWindow
     {
         AppSettings settings = _settings.Current;
         SavePictures pictures = settings.SaveMode switch { SaveMode.Hdr => SavePictures.Hdr, SaveMode.Both => SavePictures.Both, _ => SavePictures.Standard };
-        Task<FrameSave> save = _player.SaveFrame(pictures, (int)settings.StandardDepth, settings.PicturesFolder, settings.HdrFolder);
+        SaveFolders folders = _workspaces.ActiveFolders;
+        Task<FrameSave> save = _player.SaveFrame(pictures, (int)settings.StandardDepth, folders.Pictures, folders.Hdr);
         if (await Task.WhenAny(save, Task.Delay(300)) != save && !_closed) Notify(Notice.Saving());
         FrameSave result = await save;
         if (_closed) return;
@@ -173,9 +175,15 @@ sealed partial class MainWindow
         }
     }
 
+    /// The folders of the workspace in use: those of the default one are in the section itself.
     void ShowSavingSettings()
     {
         OpenSettings();
-        _settingsWindow!.Open(SettingsSection.Saving);
+        if (_workspaces.Active is { IsDefault: false } active)
+        {
+            _settingsWindow!.WorkspacesPage!.Select(active.Id);
+            _settingsWindow.OpenWorkspaces();
+        }
+        else _settingsWindow!.Open(SettingsSection.Saving);
     }
 }

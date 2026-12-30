@@ -65,6 +65,7 @@ public static class Theme
         _source = Load("Tokens");
         _all = new ResourceDictionary();
         _all.MergedDictionaries.Add(_tokens = []);
+        _all.MergedDictionaries.Add(Metrics.TextTokens(TextScale));
         _all.MergedDictionaries.Add(Load("Icons"));
 
         fontFolder ??= Path.Combine(AppContext.BaseDirectory, "fonts");
@@ -90,6 +91,26 @@ public static class Theme
         (Current, Accent) = (theme, accent);
         Refresh();
     }
+
+    /// <summary>The text size as a factor: 1 = 100 %. As a resource: "text-scale".</summary>
+    public static double TextScale { get; private set; } = 1;
+
+    /// <summary>
+    /// The size of all text of the interface (AppSettings.TextSize, in per cent): open windows follow at once. The
+    /// controls bar has its own rule (ControlsBar.BarSize).
+    /// </summary>
+    public static void SetTextSize(int percent)
+    {
+        double scale = percent / 100.0;
+        if (scale == TextScale) return;
+        TextScale = scale;
+        if (_all != null) _all.MergedDictionaries[1] = Metrics.TextTokens(scale);
+    }
+
+    /// <summary>Everything inside this element keeps the text sizes of 100 %: for what is scaled in another way.</summary>
+    internal static void KeepTextSize(FrameworkElement element) => element.Resources.MergedDictionaries.Add(BaseSizes);
+
+    private static readonly ResourceDictionary BaseSizes = Metrics.TextTokens(1);
 
     /// <summary>The name shown for an accent: "Steel blue".</summary>
     public static string AccentLabel(string accent) => accent == "steel" ? "Steel blue" : char.ToUpperInvariant(accent[0]) + accent[1..];

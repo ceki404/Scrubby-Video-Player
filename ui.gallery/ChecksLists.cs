@@ -166,9 +166,9 @@ internal static partial class Checks
         shelf.Like(c);
         SameList("newest first", rig.LikedNames, "c.mov", "b.mov", "a.mov");
         var rowA = menu.LikedRows[2];
-        Check("second line and duration", rowA is { SecondLine: "Videos", Duration: "0:42", IsMissing: false });
+        Check("second line and duration", rowA is { Duration: "0:42", IsMissing: false } && rowA.SecondLine == rig.Folder);
         rig.Window.UpdateLayout();
-        Same("row height", menu.LikedList.RowOf(rowA)!.ActualHeight, Metrics.LikedRow);
+        Same("row height", menu.LikedList.RowOf(rowA)!.ActualHeight, Metrics.VideoRow);
         rig.List.SetOpenVideo(b);
         Check("the open file is marked here too", await Drive.Until(() => menu.LikedRows[1].IsOpen) && !rowA.IsOpen);
         Check("durations reach the shelf", await Drive.Until(() => menu.LikedRows.All(r => r.Duration != "")));
@@ -241,7 +241,7 @@ internal static partial class Checks
         Check("quick changes end right, nothing moves", await Drive.Until(() => Motion.RunningCount == 0 && menu.LikedRows.Count == 3, 3000), menu.LikedRows.Count);
         SameList("after quick changes", rig.LikedNames, "e.mov", "d.mov", "b.mov");
         rig.Window.UpdateLayout();
-        Check("all rows full height", menu.LikedRows.All(r => menu.LikedList.RowOf(r) is { ActualHeight: Metrics.LikedRow, Opacity: 1 }));
+        Check("all rows full height", menu.LikedRows.All(r => menu.LikedList.RowOf(r) is { ActualHeight: Metrics.VideoRow, Opacity: 1 }));
         Motion.Override = false;
         foreach (string id in shelf.Items.Select(i => i.Id).ToList()) shelf.Remove(id);
         Check("empty again: hint", menu.ShowsLikedHint);

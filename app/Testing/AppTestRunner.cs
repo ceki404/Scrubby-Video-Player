@@ -18,6 +18,8 @@ static class AppTestRunner
     public static readonly string Work = Path.Combine(Out, "work");
     public static readonly string Pictures = Path.Combine(FindApp(), "out", "shots");
     public static readonly string Clip = Path.Combine(Root, "testclips", "av", "av_1080p60_h264_aac.mp4");
+    /// Another video than Clip.
+    public static readonly string OtherClip = RealClip.Length > 0 ? RealClip : Path.Combine(Root, "testclips", "av", "av_720p30_noaudio.mp4");
 
     static readonly StringBuilder s_report = new();
     static int s_checks, s_failed;
@@ -46,6 +48,13 @@ static class AppTestRunner
         ("settings-again", Clip, true),
         ("options", RealClip, false),
         ("options-again", RealClip, true),
+        ("workspaces", null, false),
+        ("workspaces-again", null, true),
+        ("workspaces-off", null, true),
+        ("notes", null, false),
+        ("sizes", Clip, false),
+        ("sizes-again", Clip, true),
+        ("dropdowns", Clip, false),
         ("place", Clip, false),
         ("place-again", null, true),
         ("place-maximised", null, true),
@@ -53,6 +62,7 @@ static class AppTestRunner
         ("scaling", Clip, false),
         ("latency", RealClip, false),
         ("latency-wired", RealClip, false),
+        ("latency-workspaces", RealClip.Length > 0 ? RealClip : Clip, false),
         ("many", Clip, false),
         ("close-playing", RealClip, false),
         ("close-saving", RealClip, false),
@@ -62,6 +72,7 @@ static class AppTestRunner
         ("close-keys-section", Clip, false),
         ("shots", Path.Combine(Root, "testclips", "formats", "h264_bframes_aac.mp4"), false),
         ("pictures", Clip, false),
+        ("frontpage", null, false), // only when it is named
     ];
 
     public static int Run(string[] wanted)
@@ -71,6 +82,13 @@ static class AppTestRunner
         foreach (var (name, video, goesOn) in s_parts)
         {
             if (wanted.Length > 0 && !wanted.Any(w => name == w || name + "." == w || name.StartsWith(w + "-"))) continue; // "latency." = that part alone
+            if (name == "frontpage")
+            {
+                if (wanted.Length == 0) continue;
+                string? unset = new[] { "SCRUBBY_FRONT_OUT", "SCRUBBY_FRONT_CLIPS" }.FirstOrDefault(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v)));
+                if (unset != null) { Print($"== {name}: skipped, {unset} names no folder"); continue; }
+            }
+            if (video == "") { Print($"== {name}: skipped, SCRUBBY_TEST_CLIP names no clip"); continue; }
             if (!goesOn) data = NewDataFolder(name);
             Part(name, video, data);
         }
@@ -105,6 +123,7 @@ static class AppTestRunner
         Print($"== {name}");
         List<string> args = ["--data-dir", data, "--apptest-part", name];
         if (video != null) args.Insert(0, video);
+        if (name == "frontpage") args.Add("--force-sdr"); // on an HDR screen Windows hands out the video far too bright
         var (code, _) = Start(args, 400, line =>
         {
             Print(line);
@@ -121,6 +140,7 @@ static class AppTestRunner
         string tagged = Path.Combine(Root, "testclips", "test_4k60_hlg.mov");
         foreach (var (test, video) in new[] { ("--selftest", RealClip), ("--selftest", tagged), ("--playtest", RealClip) })
         {
+            if (video == "") { Print($"    {test}: skipped, SCRUBBY_TEST_CLIP names no clip"); continue; }
             string report = Path.Combine(Out, $"engine{test[1..]}-{Path.GetFileNameWithoutExtension(video)}.txt");
             var (code, text) = Start([video, test, "--report", report], 400, _ => { });
             foreach (string line in text.Where(l => l.StartsWith("  ok") || l.StartsWith("  FAIL") || l.StartsWith("RESULT"))) Print($"    {line.Trim()}");

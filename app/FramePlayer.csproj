@@ -37,13 +37,15 @@
     <ItemGroup>
       <NotPackaged Include="$(PublishDir)*.pdb;$(PublishDir)$(AssemblyName).exe" />
       <FFmpegDll Include="$(FFmpegDir)\*.dll" />
+      <LicenceText Include="$(MSBuildProjectDirectory)\..\licences\*.txt" />
     </ItemGroup>
     <Error Condition="'@(FFmpegDll)' == ''" Text="No FFmpeg DLLs in $(FFmpegDir)" />
     <Delete Files="@(NotPackaged)" />
     <Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="@(LicenceText)" DestinationFolder="$(PackageDir)\licences" />
     <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(PackageDir)\$(AssemblyName).exe" AppBinaryName="app\$(AssemblyName).dll"
                    IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="true" />
     <WriteLinesToFile File="$(PackageDir)\README.txt" Overwrite="true"
-                      Lines="Scrubby is a video player for looking at videos frame by frame.;Double-click Scrubby.exe to start it. Keep the folder app next to it.;Version $(Version)" />
+                      Lines="Scrubby is a video player for looking at videos frame by frame.;Double-click Scrubby.exe to start it. Keep the folder app next to it.;The licences of Scrubby and of the parts inside it are in the folder licences.;Version $(Version)" />
   </Target>
 </Project>

@@ -20,9 +20,30 @@ public static class Metrics
     {
         ["space-1"] = Space1, ["space-2"] = Space2, ["space-3"] = Space3, ["space-4"] = Space4, ["space-5"] = Space5, ["space-6"] = Space6, ["space-7"] = Space7,
         ["radius-sm"] = RadiusSm, ["radius-md"] = RadiusMd, ["radius-lg"] = RadiusLg,
-        ["row-h"] = RowH, ["row-h-dense"] = RowHDense, ["control-h"] = ControlH, ["control-h-touch"] = 44.0,
+        ["control-h-touch"] = 44.0, // row-h, row-h-dense and control-h are in TextTokens
         ["icon-size"] = IconSize, ["tile-size"] = TileSize, ["switch-w"] = SwitchW, ["switch-h"] = SwitchH,
     };
+
+    /// <summary>
+    /// The sizes that follow the text size (Settings → Appearance), for a scale of 1 = 100 %. "font-15" and "line-22"
+    /// are named after their value at 100 %. What holds text grows by what its lines grow and is never lower than at
+    /// 100 %; widths grow with the text and never shrink.
+    /// </summary>
+    internal static ResourceDictionary TextTokens(double scale)
+    {
+        var tokens = new ResourceDictionary { ["text-scale"] = scale };
+        foreach (int size in new[] { 12, 13, 15, 20, 28 }) tokens["font-" + size] = size * scale;
+        foreach (int line in new[] { 16, 18, 22, 26, 32, 34 }) tokens["line-" + line] = Math.Round(line * scale);
+        foreach (var (key, height, lines) in new[]
+        {
+            ("row-h", RowH, 22), ("row-h-dense", RowHDense, 22), ("control-h", ControlH, 22), ("small-button-h", SmallButtonHeight, 22), ("chart-row-h", 32.0, 22),
+            ("title-row-h", MenuTitle, 18), ("tab-h", TabStrip, 18), ("key-cap-h", KeyCapHeight, 16), ("video-row-h", VideoRow, 22 + 18),
+        })
+            tokens[key] = height + Math.Max(Math.Round(lines * scale) - lines, 0);
+        foreach (var (key, width) in new[] { ("block-w", BlockMaxWidth), ("menu-w", MenuMaxWidth), ("key-field-w", KeyFieldWidth) })
+            tokens[key] = Math.Round(width * Math.Max(scale, 1));
+        return tokens;
+    }
 
     // ---- this app (DESIGN.md 1.11) ----
     public const double WindowWidth = 1280, WindowHeight = 800, WindowMinWidth = 640, WindowMinHeight = 480;
@@ -31,10 +52,10 @@ public static class Metrics
     public const double SettingsWidth = 752, SettingsHeight = 720;
     /// <summary>Icon button 32; compact 28 (clear button of the search field, stepper); round reset button 28.</summary>
     public const double IconButton = 32, CompactButton = 28, RoundButton = 28, SmallButtonHeight = 28, ButtonMinWidth = 72;
-    public const double FieldHeight = ControlH, SectionHeader = 32, FolderRow = RowHDense, LikedRow = 52, KeyRow = RowH;
+    public const double FieldHeight = ControlH, SectionHeader = 32, VideoRow = 52, KeyRow = RowH;
     public const double MenuItem = RowHDense, MenuSeparator = 13, MenuTitle = 28, MenuPadding = 6, MenuMinWidth = 200, MenuMaxWidth = 360, DropDownMinWidth = 160;
     public const double TabStrip = 32, TabMinWidth = 88;
-    public const double KeyCapHeight = 22;
+    public const double KeyCapHeight = 22, KeyFieldWidth = 120;
     /// <summary>Slider hit areas: volume 88 x 20, timeline 24 high, the plain slider 20 high.</summary>
     public const double SliderHeight = 20, TimelineHeight = 24, VolumeWidth = 88;
 

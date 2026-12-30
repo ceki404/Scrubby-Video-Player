@@ -35,7 +35,8 @@ internal sealed class KeyField : KitButton
         var template = new ControlTemplate(typeof(KeyField)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
         template.Seal();
         Template = template;
-        (Width, Height) = (120, Metrics.ControlH);
+        SetResourceReference(WidthProperty, "key-field-w");
+        SetResourceReference(HeightProperty, "control-h");
         FocusVisualStyle = null; // the ring is drawn here: it also shows while listening after a click
         Padding = new Thickness(0);
         VerticalAlignment = VerticalAlignment.Center;

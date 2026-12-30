@@ -18,7 +18,7 @@ public sealed record OpenRequest(string Path, PlaySource Source);
 /// </summary>
 public sealed partial class SideMenu : UserControl
 {
-    private const double Inset = 8, SplitGap = 16, HeaderHeight = 28, GripWidth = 6;
+    private const double Inset = 8, SplitGap = 16, GripWidth = 6;
     /// <summary>DESIGN.md 3.10: narrower than 864 the side menu hides itself; it returns at 904.</summary>
     public const double HideBelowWindowWidth = Metrics.SideMenuMinWidth + Metrics.PaneMinWidth, ReturnAtWindowWidth = 904;
 
@@ -39,19 +39,19 @@ public sealed partial class SideMenu : UserControl
         Focusable = false;
         Resources.MergedDictionaries.Add(_rows ??= new ResourceDictionary { Source = new Uri("/FramePlayer.Ui;component/SideMenu/Rows.xaml", UriKind.Relative) });
 
-        _folderList = new VideoListBox { RowHeight = Metrics.FolderRow, Menu = FolderMenu, ItemsSource = _folderRows };
+        _folderList = new VideoListBox { Menu = FolderMenu, ItemsSource = _folderRows };
         _folderList.SetResourceReference(ItemsControl.ItemTemplateProperty, "row-folder");
         _folderList.Activated += row => Open(row, PlaySource.Folder);
         AutomationProperties.SetName(_folderList, "In this folder");
 
-        _likedList = new VideoListBox { RowHeight = Metrics.LikedRow, Menu = LikedMenu, ItemsSource = _likedRows };
+        _likedList = new VideoListBox { TwoLines = true, Menu = LikedMenu, ItemsSource = _likedRows };
         _likedList.SetResourceReference(ItemsControl.ItemTemplateProperty, "row-liked");
         _likedList.Activated += row => Open(row, PlaySource.Liked);
         _likedList.RowKey = (row, key) => key == Key.Delete && RemoveLiked(row, fromKeyboard: true);
         _likedList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnRowButton));
         AutomationProperties.SetName(_likedList, "Liked");
 
-        _treeList = new VideoListBox { RowHeight = Metrics.FolderRow, Menu = TreeMenu, ItemsSource = _treeRows };
+        _treeList = new VideoListBox { TwoLines = true, Menu = TreeMenu, ItemsSource = _treeRows };
         _treeList.SetResourceReference(ItemsControl.ItemTemplateSelectorProperty, "row-tree");
         _treeList.Activated += ActivateTreeRow;
         _treeList.RowKey = TreeKey;
@@ -61,6 +61,7 @@ public sealed partial class SideMenu : UserControl
         _likedEmpty.Text = "Videos you like appear here.";
         _treeEmpty.Text = "No playlists yet. Make one with the … button under the video.";
         _folderHeader = Header();
+        _folderHeader.SetResourceReference(HeightProperty, "title-row-h");
 
         // Upper half: the title row, then the folder list as a dense block (DESIGN.md 2.19): as tall as its rows, up to the room it has.
         _folderPanel = new Border { Child = Body(_folderList, _folderEmpty), VerticalAlignment = VerticalAlignment.Top, CornerRadius = Metrics.RadiusLg };
@@ -68,7 +69,7 @@ public sealed partial class SideMenu : UserControl
         Surface.SetOn(_folderPanel, SurfaceKind.Block);
         ClipToCorners(_folderPanel);
         var upper = new Grid();
-        upper.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeaderHeight) });
+        upper.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         upper.RowDefinitions.Add(new RowDefinition());
         upper.Children.Add(_folderHeader);
         Grid.SetRow(_folderPanel, 1);
@@ -289,6 +290,7 @@ public sealed partial class SideMenu : UserControl
         empty.SetResourceReference(TextBlock.ForegroundProperty, "text-muted");
         empty.TextWrapping = TextWrapping.Wrap;
         empty.Margin = new Thickness(Metrics.Space4, Metrics.Space3, Metrics.Space4, Metrics.Space3);
+        list.Margin = new Thickness(0, Metrics.Space2, 0, Metrics.Space2); // the rows keep clear of the panel's upper and lower edge
         return new Grid { Children = { list, empty } };
     }
 

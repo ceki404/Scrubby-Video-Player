@@ -49,6 +49,8 @@ internal static class Shots
         {
             Take($"10-bar-playing-{scale * 100}", Bar(b => { b.IsPlaying = true; b.IsLiked = true; b.CanResetZoom = true; b.SetFrame(8317); }), 1020, Metrics.ControlsBarHeight, scale);
         }
+        foreach (double size in new[] { 80, 160.0 })
+            Take($"10-bar-size-{size}", Bar(b => { b.BarSize = size; b.Parts = new BarParts(true, true, true, true); b.SetFrame(8317); }), 1280, Metrics.ControlsBarHeight * size / 100);
         Take("11-bar-no-video", new ControlsBar(), 1020, Metrics.ControlsBarHeight);
         Take("12-bar-narrow-640", Bar(b => b.SetFrame(8317)), 640, Metrics.ControlsBarHeight);
         Take("13-bar-no-sound-fullscreen", Bar(b => { b.Volume.HasSound = false; b.IsFullscreen = true; b.ShowSaved(); }), 1020, Metrics.ControlsBarHeight);

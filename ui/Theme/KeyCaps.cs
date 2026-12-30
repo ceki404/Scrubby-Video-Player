@@ -14,8 +14,6 @@ public sealed class KeyCaps : StackPanel
 
     public KeyCaps() => Orientation = Orientation.Horizontal;
 
-    public double CapHeight { get; init; } = Metrics.KeyCapHeight;
-
     public IReadOnlyList<string> Caps { get => (IReadOnlyList<string>?)GetValue(CapsProperty) ?? []; set => SetValue(CapsProperty, value); }
 
     private void Build(IReadOnlyList<string> old, IReadOnlyList<string> value)
@@ -29,9 +27,11 @@ public sealed class KeyCaps : StackPanel
             text.SetResourceReference(TextBlock.ForegroundProperty, "text");
             var box = new Border
             {
-                Height = CapHeight, MinWidth = CapHeight, Padding = new Thickness(6, 0, 6, 0), CornerRadius = Metrics.RadiusSm, // 6 + 1 border = 7
+                Padding = new Thickness(6, 0, 6, 0), CornerRadius = Metrics.RadiusSm, // 6 + 1 border = 7
                 BorderThickness = new Thickness(1), Child = text, Margin = new Thickness(Children.Count == 0 ? 0 : 4, 0, 0, 0),
             };
+            box.SetResourceReference(HeightProperty, "key-cap-h");
+            box.SetResourceReference(MinWidthProperty, "key-cap-h");
             box.SetResourceReference(Border.BorderBrushProperty, "border");
             Children.Add(box);
         }

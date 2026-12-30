@@ -179,6 +179,7 @@ internal static partial class Checks
         // Tags.
         SameList("one row per tag that is set up, in tag order", menu.Rows.Where(r => r.Key.StartsWith("tag:")).Select(r => $"{r.Label.Text} {Drive.Find<TagFlag>(r).Single().Color}"), "Tag 1 sandstone", "Tag 2 mint");
         var tag = menu.Row("tag:1")!;
+        rig.Window!.UpdateLayout(); // the change from the other thread made all rows new
         var flag = Drive.Find<TagFlag>(tag).Single();
         Check("flag in a 20 box, 8, name", ((FrameworkElement)flag.Parent).ActualWidth == 20 && ((FrameworkElement)flag.Parent).TranslatePoint(new Point(0, 0), menu).X == 40 && tag.Label.TranslatePoint(new Point(0, 0), menu).X == 68 && flag.ActualWidth == 12);
         tag.Use!();

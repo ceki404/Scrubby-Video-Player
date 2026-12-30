@@ -11,9 +11,10 @@ public sealed partial class SideMenu
     private const int DurationsPerTurn = 100;
     private const int MostSingleChanges = 100;
     private static readonly IReadOnlyList<TagDefinition> NoTags = [];
+    private static readonly IReadOnlyDictionary<string, string> NoNotes = new Dictionary<string, string>();
 
     /// <summary>What a row of the shelf or the tree is to show.</summary>
-    private readonly record struct RowSpec(string Key, RowKind Kind, string? PlaylistId, string? VideoId, string Path, string Title, string Second, string Duration, string Count, bool Missing, bool Expanded);
+    private readonly record struct RowSpec(string Key, RowKind Kind, string? PlaylistId, string? VideoId, string Path, string Title, string Second, string Duration, string Count, bool Missing, bool Expanded, bool HasNote = false);
 
     private readonly ConcurrentQueue<DurationResult> _durationsRead = new();
     private readonly Dictionary<string, RowModel> _byPath = new(StringComparer.OrdinalIgnoreCase);
@@ -26,10 +27,12 @@ public sealed partial class SideMenu
     private LikedShelf? _shelf;
     private PlaylistStore? _playlists;
     private TagStore? _tagStore;
+    private NoteStore? _notes;
+    private IReadOnlyDictionary<string, string> _noted = NoNotes;
     private TagSet _tagSet = TagSet.Default;
     private PlaySource _playing = PlaySource.Folder;
     private string? _shownFolder, _shownOpen;
-    private int _durationsPending, _likedPending, _treePending, _tagsPending;
+    private int _durationsPending, _likedPending, _treePending, _tagsPending, _notesPending;
 
     /// <summary>The tags as they are set up (AppSettings.Tags): names and colours of the flags. Set it again when they change.</summary>
     public TagSet Tags
@@ -65,35 +68,58 @@ public sealed partial class SideMenu
         }
     }
 
-    /// <summary>Connects the menu to its data; call once. The caller keeps ownership of the objects. Without playlists or tags those parts stay empty.</summary>
-    public void Attach(FolderVideoList folder, DurationQueue durations, LikedShelf shelf, PlaylistStore? playlists = null, TagStore? tags = null)
+    /// <summary>Connects the menu to its data; call once. The caller keeps ownership of the objects. Without playlists, tags or notes those parts stay empty.</summary>
+    public void Attach(FolderVideoList folder, DurationQueue durations, LikedShelf shelf, PlaylistStore? playlists = null, TagStore? tags = null, NoteStore? notes = null)
     {
-        (_folder, _durations, _shelf, _playlists, _tagStore) = (folder, durations, shelf, playlists, tags);
+        (_folder, _durations, _tagStore) = (folder, durations, tags);
         folder.Changed += OnFolderChanged;
         durations.DurationRead += OnDurationRead;
-        shelf.Changed += OnShelfChanged;
-        if (playlists != null) playlists.Changed += OnPlaylistsChanged;
         _treeLater.Tick += (_, _) => PlaylistsChanged();
         if (tags != null) tags.Changed += OnTagsChanged;
         if (tags != null) _tagged = tags.ByPath();
         ShowFolder();
+        SetLists(shelf, playlists, notes);
+    }
+
+    /// <summary>
+    /// Another workspace: from now on the menu shows and changes these liked videos, playlists and notes. The caller
+    /// disposes the old ones afterwards, and sets OpenPlaylists and Playing if they belong to the old lists.
+    /// </summary>
+    public void SetLists(LikedShelf shelf, PlaylistStore? playlists, NoteStore? notes)
+    {
+        DropLists();
+        (_shelf, _playlists, _notes) = (shelf, playlists, notes);
+        shelf.Changed += OnShelfChanged;
+        if (playlists != null) playlists.Changed += OnPlaylistsChanged;
+        if (notes != null) notes.Changed += OnNotesChanged;
+        _noted = notes?.ByPath() ?? NoNotes;
         ShowLiked(byUser: false);
         ShowPlaylists();
+        if (playlists is null) Sync(_treeList, ref _treeRows, []);
+        ShowCounts();
         Recheck();
+    }
+
+    private void DropLists()
+    {
+        EndRename(save: false);
+        EndNote(save: false);
+        _treeLater.Stop();
+        if (_shelf != null) _shelf.Changed -= OnShelfChanged;
+        if (_playlists != null) _playlists.Changed -= OnPlaylistsChanged;
+        if (_notes != null) _notes.Changed -= OnNotesChanged;
+        (_shelf, _playlists, _notes) = (null, null, null);
     }
 
     /// <summary>Call before the objects are disposed.</summary>
     public void Detach()
     {
         if (_folder is null || _durations is null || _shelf is null) return;
-        EndRename(save: false);
-        _treeLater.Stop();
         _folder.Changed -= OnFolderChanged;
         _durations.DurationRead -= OnDurationRead;
-        _shelf.Changed -= OnShelfChanged;
-        if (_playlists != null) _playlists.Changed -= OnPlaylistsChanged;
         if (_tagStore != null) _tagStore.Changed -= OnTagsChanged;
-        (_folder, _durations, _shelf, _playlists, _tagStore) = (null, null, null, null, null);
+        DropLists();
+        (_folder, _durations, _tagStore) = (null, null, null);
     }
 
     /// <summary>Missing entries are looked for again: when the window gets the focus and when the folder changes.</summary>
@@ -102,6 +128,7 @@ public sealed partial class SideMenu
         _shelf?.RecheckAsync();
         _playlists?.RecheckAsync();
         _tagStore?.RecheckAsync();
+        _notes?.RecheckAsync();
     }
 
     private void OnWindowActivated(object? sender, EventArgs e) => Recheck();
@@ -212,12 +239,36 @@ public sealed partial class SideMenu
     private void ShowLiked(bool byUser)
     {
         if (_shelf is null) return;
-        var wanted = _shelf.Items.Select(item => new RowSpec(item.Id, RowKind.Video, null, null, item.Path, "",
-            item.IsAvailable ? item.FolderName : "Missing", VideoFiles.FormatDuration(item.Duration), "", !item.IsAvailable, false)).ToList();
+        var wanted = _shelf.Items.Select(item => VideoSpec(item.Id, null, null, item, item.Duration)).ToList();
         var added = Sync(_likedList, ref _likedRows, wanted);
         MarkOpen();
         ShowCounts();
         if (byUser && added != null) _likedList.ScrollIntoView(added);
+    }
+
+    /// <summary>A video of the shelf or a playlist: its second line is the note, else the folder it is in.</summary>
+    private RowSpec VideoSpec(string key, string? playlist, string? id, TrackedVideo video, TimeSpan? duration)
+    {
+        string? note = video.IsAvailable ? _noted.GetValueOrDefault(video.Path) : null;
+        return new RowSpec(key, RowKind.Video, playlist, id, video.Path, "", !video.IsAvailable ? "Missing" : note ?? video.FolderPath,
+            VideoFiles.FormatDuration(duration), "", !video.IsAvailable, false, note != null);
+    }
+
+    // ---- Notes ----
+
+    private void OnNotesChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess()) NotesChanged();
+        else if (Interlocked.Exchange(ref _notesPending, 1) == 0) Dispatcher.BeginInvoke(DispatcherPriority.Background, NotesChanged);
+    }
+
+    private void NotesChanged()
+    {
+        if (Motion.PutOff(NotesChanged)) return;
+        Interlocked.Exchange(ref _notesPending, 0);
+        _noted = _notes?.ByPath() ?? NoNotes;
+        ShowLiked(byUser: false);
+        ShowPlaylists();
     }
 
     // ---- Playlists ----
@@ -251,7 +302,7 @@ public sealed partial class SideMenu
             wanted.Add(new RowSpec("p/" + list.Id, RowKind.Playlist, list.Id, null, "", list.Name, "", "", list.Videos.Count.ToString(), false, open));
             if (!open) continue;
             foreach (var video in list.Videos)
-                wanted.Add(new RowSpec($"v/{list.Id}/{video.Id}", RowKind.Video, list.Id, video.Id, video.Path, "", "", VideoFiles.FormatDuration(video.Duration), "", !video.IsAvailable, false));
+                wanted.Add(VideoSpec($"v/{list.Id}/{video.Id}", list.Id, video.Id, video, video.Duration));
             if (list.Videos.Count == 0) wanted.Add(new RowSpec("n/" + list.Id, RowKind.Note, list.Id, null, "", "No videos yet", "", "", "", false, false));
         }
         Sync(_treeList, ref _treeRows, wanted);
@@ -357,12 +408,15 @@ public sealed partial class SideMenu
             }
         }
 
+        bool notes = false;
         for (int i = 0; i < wanted.Count; i++)
         {
+            notes |= rows[i].HasNote != wanted[i].HasNote;
             var (row, spec) = (rows[i], wanted[i]);
-            (row.Path, row.Title, row.SecondLine, row.Duration, row.Count, row.IsMissing, row.IsExpanded) = (spec.Path, spec.Title, spec.Second, spec.Duration, spec.Count, spec.Missing, spec.Expanded);
+            (row.Path, row.Title, row.SecondLine, row.Duration, row.Count, row.IsMissing, row.IsExpanded, row.HasNote) = (spec.Path, spec.Title, spec.Second, spec.Duration, spec.Count, spec.Missing, spec.Expanded, spec.HasNote);
             if (spec.Kind == RowKind.Video) row.Tags = TagsOf(spec.Path);
         }
+        if (notes) list.FitRows(); // the one under the pointer may have grown for a note that is gone
         MarkFirst(rows);
         return added;
     }

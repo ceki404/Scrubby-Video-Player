@@ -66,7 +66,6 @@ internal sealed class KeysSection : SectionView
         _footer = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = new StackPanel { Children = { _status, buttons } } };
         _footer.SetResourceReference(Border.BorderBrushProperty, "separator");
         _footer.SetResourceReference(Border.BackgroundProperty, "bg");
-        _status.MaxHeight = 2 * SettingsParts.Size("X", "note").Height; // two lines at most
         Loaded += (_, _) => Watch(Window.GetWindow(this));
         Unloaded += (_, _) => Watch(null);
         Show();
@@ -191,6 +190,7 @@ internal sealed class KeysSection : SectionView
             : unsaved == 0 ? ("No unsaved changes", false)
             : (unsaved == 1 ? "1 unsaved change" : $"{unsaved} unsaved changes", false);
         _status.Text = text;
+        _status.MaxHeight = 2 * (double)Theme.Resource("line-18"); // two lines at most
         StatusIsError = error;
         _status.SetResourceReference(TextBlock.ForegroundProperty, error ? "danger" : "text-muted");
     }
@@ -252,9 +252,9 @@ internal sealed class KeyLine : Grid
     public KeyLine(PlayerActionInfo info, KeysSection section)
     {
         (Info, _section) = (info, section);
-        Height = Metrics.RowH;
+        SetResourceReference(HeightProperty, "row-h");
         Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0);
-        double[] widths = [0, -1, Metrics.Space3 + 120 + Metrics.Space2, Metrics.RoundButton];
+        double[] widths = [0, -1, -1, Metrics.RoundButton];
         foreach (double width in widths)
             ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : width < 0 ? GridLength.Auto : new GridLength(width) });
 
@@ -263,7 +263,7 @@ internal sealed class KeyLine : Grid
         _name.TextTrimming = TextTrimming.CharacterEllipsis;
         _default.Margin = new Thickness(Metrics.Space3, 0, 0, 0);
         Field.HorizontalAlignment = HorizontalAlignment.Left;
-        Field.Margin = new Thickness(Metrics.Space3, 0, 0, 0);
+        Field.Margin = new Thickness(Metrics.Space3, 0, Metrics.Space2, 0);
         AutomationProperties.SetName(Field, info.Name);
         ResetButton.VerticalAlignment = VerticalAlignment.Center;
 
@@ -384,17 +384,18 @@ internal sealed class FastScrubLine : Grid
 
     public FastScrubLine()
     {
-        Height = Metrics.RowH;
+        SetResourceReference(HeightProperty, "row-h");
         Margin = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0);
         ColumnDefinitions.Add(new ColumnDefinition());
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Metrics.Space3 + 120 + Metrics.Space2) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Metrics.RoundButton) });
         _name.VerticalAlignment = VerticalAlignment.Center;
         var caps = new Viewbox
         {
-            StretchDirection = StretchDirection.DownOnly, Width = 120, Margin = new Thickness(Metrics.Space3, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(Metrics.Space3, 0, Metrics.Space2, 0), HorizontalAlignment = HorizontalAlignment.Left,
             Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _back, _forward } },
         };
+        caps.SetResourceReference(WidthProperty, "key-field-w");
         var icon = new Icon { Kind = "lock", Size = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(Icon.ForegroundProperty, "text-muted");
         SetColumn(caps, 1);

@@ -15,7 +15,7 @@ static class Program
     static bool s_interactive = true;
 
     /// Scrubby.exe [video] [options]
-    ///   --data-dir DIR (settings, likes, playlists, tags, saved frames and clips; default: the user's own folders),
+    ///   --data-dir DIR (settings, likes, playlists, notes, tags, workspaces, saved frames and clips; default: the user's own folders),
     ///   --cache-mb N (buffer size, instead of the one in the settings), --software, --force-sdr, --one-device, --ffmpeg DIR
     ///   tests: --selftest | --formattest | --viewtest DIR | --reopen N | --dump FRAME PNG | --dump-via-back FRAME PNG   [--report FILE]
     ///   playback tests: --playtest | --playstep | --soundtest | --startanywhere | --stress OTHERVIDEO | --reopen-playing N | --no-sound-device
@@ -114,8 +114,9 @@ static class Program
                 return tests.Passed ? 0 : 1;
             }
 
+            Theme.SetTextSize(settings!.Current.TextSize);
             Theme.Install(app);
-            var window = new MainWindow(player, settings!, dataDir);
+            var window = new MainWindow(player, settings, dataDir);
             instance!.Listen(file => ui.BeginInvoke(() => window.Receive(file)));
             window.Closing += (_, _) => instance.Dispose();
             if (path != null) window.SourceInitialized += (_, _) => window.Open(path);

@@ -8,8 +8,9 @@ namespace FramePlayer.Ui;
 /// <summary>
 /// The top bar (DESIGN.md 3.2), Metrics.TopBarHeight high, over the full window width. Left, from x = 8 and 4 apart:
 /// Side menu, Settings, Open; they never move. Then the title slot, which ends 12 before the caption buttons: the file
-/// name, or a notice in its place. The bar paints "bg" up to the caption buttons: Windows draws those on the unpainted
-/// window.
+/// name, or a notice in its place. With workspaces on and the side menu shown, the workspace selector stands right of
+/// Open, above the side menu, and the title slot begins at the left edge of the video. The bar paints "bg" up to the
+/// caption buttons: Windows draws those on the unpainted window.
 /// </summary>
 public sealed class TopBar : UserControl
 {
@@ -18,7 +19,8 @@ public sealed class TopBar : UserControl
     private readonly Border _background = new();
     private readonly EllipsisText _title = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid _slot = new();
-    private double _captionWidth = Metrics.CaptionButtonsWidth;
+    private double _captionWidth = Metrics.CaptionButtonsWidth, _sideMenuWidth;
+    private bool _hasWorkspaces;
     private string? _fileName, _opening;
     private bool _sideMenuAvailable = true;
 
@@ -41,6 +43,10 @@ public sealed class TopBar : UserControl
         SettingsButton.Click += (_, _) => SettingsClicked?.Invoke(this, EventArgs.Empty);
         OpenButton.Click += (_, _) => OpenClicked?.Invoke(this, EventArgs.Empty);
 
+        WindowChrome.SetIsHitTestVisibleInChrome(Selector, true);
+        Tip.SetBelow(Selector, true);
+        Selector.Chosen += (_, id) => WorkspaceChosen?.Invoke(this, id);
+
         _title.SetResourceReference(StyleProperty, "body-strong");
         Tip.SetBelow(_title, true);
         Notices.VerticalAlignment = VerticalAlignment.Center;
@@ -50,7 +56,7 @@ public sealed class TopBar : UserControl
         _slot.Children.Add(Notices);
         _background.SetResourceReference(Border.BackgroundProperty, "bg");
 
-        var root = new Grid { Children = { _background, left, _slot } };
+        var root = new Grid { Children = { _background, left, Selector, _slot } };
         root.SetResourceReference(StyleProperty, "surface");
         Content = root;
         ShowTitle();
@@ -59,6 +65,22 @@ public sealed class TopBar : UserControl
     }
 
     public event EventHandler? SideMenuClicked, SettingsClicked, OpenClicked;
+
+    /// <summary>The user chose another workspace in the selector: its ID, for WorkspaceStore.Choose.</summary>
+    public event EventHandler<string>? WorkspaceChosen;
+
+    /// <summary>The workspaces and the active one's ID; null while workspaces are off: then the bar is as without them.</summary>
+    public void ShowWorkspaces(IReadOnlyList<Workspace>? items, string activeId = Workspace.DefaultId)
+    {
+        _hasWorkspaces = items != null;
+        if (items != null) Selector.Show(items, activeId);
+        Place();
+    }
+
+    /// <summary>The width of the side menu below the bar, 0 while it is hidden. Matters only with workspaces: the selector stands above it.</summary>
+    public double SideMenuWidth { get => _sideMenuWidth; set { _sideMenuWidth = value; Place(); } }
+
+    internal WorkspaceButton Selector { get; } = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
 
     public IconButton SideMenuButton { get; }
     public IconButton SettingsButton { get; }
@@ -102,6 +124,10 @@ public sealed class TopBar : UserControl
     {
         _background.Margin = new Thickness(0, 0, _captionWidth, 0);
         double buttons = Edge + 3 * Metrics.IconButton + 2 * ButtonGap;
-        _slot.Margin = new Thickness(buttons + SlotGap, 0, _captionWidth + SlotGap, 0);
+        double left = buttons + SlotGap, room = _sideMenuWidth - Edge - left; // it ends where the lists below it end
+        bool selector = _hasWorkspaces && room > 0;
+        Selector.Visibility = selector ? Visibility.Visible : Visibility.Collapsed;
+        if (selector) (Selector.Margin, Selector.Width) = (new Thickness(left, 0, 0, 0), room);
+        _slot.Margin = new Thickness(selector ? _sideMenuWidth : left, 0, _captionWidth + SlotGap, 0);
     }
 }

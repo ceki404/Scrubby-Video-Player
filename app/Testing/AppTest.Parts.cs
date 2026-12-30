@@ -66,14 +66,14 @@ sealed partial class AppTest
         Expect(Until(() => window.Message.TitleText == "Can't open this video"), "and when it breaks off, the error");
 
         // Quickly one after the other: only the last one counts, whatever the others end in.
-        Ui(() => { window.Open(missing); window.Open(AppTestRunner.RealClip); window.Open(text); window.Open(AppTestRunner.Clip); });
+        Ui(() => { window.Open(missing); window.Open(AppTestRunner.OtherClip); window.Open(text); window.Open(AppTestRunner.Clip); });
         Opened(AppTestRunner.Clip);
         Thread.Sleep(1500);
         Expect(Ui(() => window.OpenPath == AppTestRunner.Clip && window.Video.IsVisible && !window.Message.IsVisible), "four files asked for at once: the last one is open");
         Expect(Ui(() => Keyboard.FocusedElement == window.Home), "the keyboard focus is on the video");
 
-        Ui(() => DropOnWindow(AppTestRunner.RealClip));
-        Opened(AppTestRunner.RealClip);
+        Ui(() => DropOnWindow(AppTestRunner.OtherClip));
+        Opened(AppTestRunner.OtherClip);
         Expect(true, "a file dropped on the window opens");
         Ui(() => DropOnVideo(AppTestRunner.Clip));
         Opened(AppTestRunner.Clip);
@@ -451,7 +451,7 @@ sealed partial class AppTest
         Tap('B');
         Expect(Clean(), "the side-menu key does nothing in fullscreen");
         Tap('H');
-        int bar = (int)Math.Round(Metrics.ControlsBarHeight * Ui(() => VisualTreeHelper.GetDpi(window).DpiScaleX));
+        int bar = (int)Math.Round(Ui(() => Bar.ActualHeight * VisualTreeHelper.GetDpi(window).DpiScaleX));
         Win32.Rect above = monitor with { Bottom = monitor.Bottom - bar };
         Expect(VideoRect() == above && Ui(() => Bar.IsVisible) && WindowRect() == monitor, "Show Controls, key: the bar below the video");
         Tap('H');
@@ -992,7 +992,7 @@ sealed partial class AppTest
             Settle();
             double scale = Ui(() => VisualTreeHelper.GetDpi(window).DpiScaleX);
             Win32.Rect v = VideoRect(), w = WindowRect();
-            Expect(Math.Abs(scale - dpi / 96.0) < 0.001 && v == VideoSlot() && v.Right == w.Right && Math.Abs(v.Top - w.Top - Metrics.TopBarHeight * scale) <= 1 && Math.Abs(w.Bottom - v.Bottom - Metrics.ControlsBarHeight * scale) <= 1,
+            Expect(Math.Abs(scale - dpi / 96.0) < 0.001 && v == VideoSlot() && v.Right == w.Right && Math.Abs(v.Top - w.Top - Metrics.TopBarHeight * scale) <= 1 && Math.Abs(w.Bottom - v.Bottom - Ui(() => Bar.ActualHeight) * scale) <= 1,
                 $"{dpi * 100 / 96} %: the video fills its place to the pixel ({v})");
             Shot($"12-scaling-{dpi * 100 / 96}");
         }

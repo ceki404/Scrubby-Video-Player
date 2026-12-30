@@ -25,7 +25,7 @@ internal static class AppTests
 
         Test("app: name, version and folders", () =>
         {
-            Equal(("Scrubby", "1.0.0", "ceki404", "https://github.com/ceki404"), (AppInfo.Name, AppInfo.Version, AppInfo.Author, AppInfo.GitHubUrl));
+            Equal(("Scrubby", "1.1.0", "ceki404", "https://github.com/ceki404"), (AppInfo.Name, AppInfo.Version, AppInfo.Author, AppInfo.GitHubUrl));
             string roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
             Equal((Path.Combine(roaming, "Scrubby"), Path.Combine(roaming, "FramePlayer")), (AppFolders.Data, AppFolders.OldData));

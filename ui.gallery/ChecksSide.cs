@@ -23,6 +23,7 @@ internal static partial class Checks
         await Part("Side menu: narrow and short", SideSizes);
         await Part("Side menu: 50 playlists of 40 videos", ManyPlaylists);
         await Part("Side menu: dark and light", () => Do(SideColours));
+        await NoteChecks(); // ChecksNotes.cs
         await MoreChecks();
     }
 
@@ -183,8 +184,8 @@ internal static partial class Checks
         var parent = Shown("Serve");
         SameList("open: chevron down, open folder", Drive.Find<Icon>(parent).Select(i => $"{i.Kind} {i.Size}"), "chevron-down 16", "folder-open 20");
         SameList("closed: chevron right, folder", Drive.Find<Icon>(Shown("Best")).Select(i => i.Kind ?? ""), "chevron-right", "folder");
-        Same("rows 36 high", parent.ActualHeight, 36.0);
-        Same("video rows too", Shown("a.mov").ActualHeight, 36.0);
+        Same("a playlist is 36 high", parent.ActualHeight, 36.0);
+        Same("its videos have two lines", Shown("a.mov").ActualHeight, Metrics.VideoRow);
         // [8 inset][16][chevron 16][4][folder 20][8][name; and [8][16][indent 40][marker 16][name.
         Same("chevron 16 in", X(Drive.Find<Icon>(parent).First()), 24.0);
         Same("folder icon after 4", X(Drive.Find<Icon>(parent).Last()), 44.0);
@@ -197,7 +198,7 @@ internal static partial class Checks
         tree.Activate(Row("Empty"));
         SameList("an open, empty playlist", rig.Tree[^2..], "+ Empty 0", "  No videos yet");
         var note = menu.TreeRows[^1];
-        Check("the line is no row to use", note.Kind == RowKind.Note && !Shown("No videos yet").IsEnabled && menu.TreeMenu(note) is null);
+        Check("the line is no row to use", note.Kind == RowKind.Note && tree.DressedRowOf(note) is { IsEnabled: false } && menu.TreeMenu(note) is null);
         tree.Activate(note);
         tree.Activate(Row("Empty"));
         Same("a click closes it again", rig.Tree[^1], "- Empty 0");
@@ -245,7 +246,7 @@ internal static partial class Checks
         await lists.RecheckAsync();
         Check("a deleted file is shown as missing", await Drive.Until(() => Row("c.mov").IsMissing));
         var missing = Shown("c.mov");
-        Check("Missing in place of the duration", Drive.Find<TextBlock>(missing).Where(t => t.IsVisible).Select(t => t.Text).SequenceEqual(["Missing"]) && Row("c.mov").RowTip == c);
+        Check("Missing in the second line, and no duration", !Drive.Find<TextBlock>(missing).Any(t => t.IsVisible) && Row("c.mov").SecondLine == "Missing" && Row("c.mov").RowTip == c);
         Same("its name is greyed", (missing.NameText!.GetValue(TextElement.ForegroundProperty) as SolidColorBrush)?.Color, Theme.Color("text-disabled"));
         tree.Activate(Row("c.mov"));
         Check("a click on it does nothing", rig.Opened.Count == 0);
@@ -404,7 +405,7 @@ internal static partial class Checks
         rig.Window.UpdateLayout();
         Drive.Pump();
 
-        TagFlags Flags(VideoListBox list, RowModel row) => Drive.Find<TagFlags>(list.DressedRowOf(row)!).Single();
+        TagFlags Flags(VideoListBox list, RowModel row) => Drive.Find<TagFlags>(list.DressedRowOf(row)!).First();
         TagFlags Of(int file) => Flags(menu.FolderList, menu.FolderRows[file]);
         string Drawn(TagFlags flags) => string.Join(",", flags.ShownColors) + flags.MoreText;
         double NameX(int file) => menu.FolderList.RowOf(menu.FolderRows[file])!.NameText!.TranslatePoint(new Point(0, 0), menu).X;
@@ -580,7 +581,8 @@ internal static partial class Checks
         await Drive.Until(() => menu.FolderRows.Count == 2);
         rig.Window.UpdateLayout();
         Same("width: the hairline is inside it", menu.ActualWidth, 300.0);
-        Same("a panel is as tall as its rows", menu.FolderPanel.ActualHeight, 72.0);
+        Same("a panel is as tall as its rows, with 8 above and below them", menu.FolderPanel.ActualHeight, 8 + 72 + 8.0);
+        Same("the first row begins 8 below the panel's edge", menu.FolderList.RowOf(menu.FolderRows[0])!.TranslatePoint(new Point(0, 0), menu.FolderPanel).Y, 8.0);
         Same("content inset 8", menu.FolderPanel.TranslatePoint(new Point(0, 0), menu), new Point(8, 8 + 28));
         Same("panel width", menu.FolderPanel.ActualWidth, 300 - 16.0);
         var grip = menu.WidthGrip;

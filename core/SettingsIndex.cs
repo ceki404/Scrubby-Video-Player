@@ -4,13 +4,13 @@ namespace FramePlayer.Core;
 public enum SettingId
 {
     // Playback
-    SkipBack, SkipForward, SubtitlesByDefault, SmartReset, ViewInHdr,
+    SkipBack, SkipForward, BarSetupLink, SubtitlesByDefault, SmartReset, ViewInHdr,
     // Appearance; the four switches stand on the Control bar setup page
-    Theme, Accent, BarSetup, FrameScrubbing, FrameStamp, PanAndZoom, ClipOptions, TagCount, TagList,
+    Theme, Accent, TextSize, BarSize, ReadoutsFollowBar, BarSetup, TimelineLabel, FrameScrubbing, FrameStamp, PanAndZoom, ClipOptions, TagCount, TagList,
     // Performance
     GraphicsCard, BufferSize, BufferTest, BufferChart,
     // Saving
-    SaveMode, StandardDepth, PicturesFolder, HdrFolder, ClipsFolder,
+    SaveMode, StandardDepth, PicturesFolder, HdrFolder, ClipsFolder, Workspaces,
     // Keyboard shortcuts: one Shortcut line per action (see SettingLine.Action)
     Shortcut, FastScrub, Mouse,
     // About
@@ -59,13 +59,18 @@ public static class SettingsIndex
     [
         new(SettingId.SkipBack, Playback, "Skipping", "Skip back", "seconds jump rewind"),
         new(SettingId.SkipForward, Playback, "Skipping", "Skip forward", "seconds jump"),
+        new(SettingId.BarSetupLink, Playback, "Skipping", BarSetupTitle, "buttons controls bar layout"),
         new(SettingId.SubtitlesByDefault, Playback, "Subtitles", "Show subtitles when a video has them", "captions srt"),
         new(SettingId.SmartReset, Playback, "Resetting the view", "Smart reset", "view zoom pan back undo"),
         new(SettingId.ViewInHdr, Playback, "HDR", "View in HDR", "brightness colours monitor"),
 
         new(SettingId.Theme, Appearance, "Theme", "Theme", "dark light colours look"),
         new(SettingId.Accent, Appearance, "Theme", "Accent colour", "color highlight"),
+        new(SettingId.TextSize, Appearance, "Sizes", "Text size", "font bigger smaller scale"),
+        new(SettingId.BarSize, Appearance, "Sizes", "Control bar size", "icons buttons bigger smaller scale"),
+        new(SettingId.ReadoutsFollowBar, Appearance, "Sizes", "Read-outs follow the control bar size", "time frame stamp text"),
         new(SettingId.BarSetup, Appearance, "Controls bar", BarSetupTitle, "buttons controls bar layout"),
+        new(SettingId.TimelineLabel, Appearance, "Controls bar", "Timeline label", "frame stamp time position drag"),
         new(SettingId.FrameScrubbing, Appearance, BarSetupTitle, "Frame scrubbing", "step frames buffer scrub"),
         new(SettingId.FrameStamp, Appearance, BarSetupTitle, "Frame stamp", "position read-out jump"),
         new(SettingId.PanAndZoom, Appearance, BarSetupTitle, "Pan and zoom", "mouse wheel drag"),
@@ -83,6 +88,7 @@ public static class SettingsIndex
         new(SettingId.PicturesFolder, Saving, "Standard pictures", "Standard pictures folder", "save location path"),
         new(SettingId.HdrFolder, Saving, "HDR pictures", "HDR pictures folder", "save location path"),
         new(SettingId.ClipsFolder, Saving, "Clips", "Clips folder", "save location path video mp4"),
+        new(SettingId.Workspaces, Saving, "Workspaces", "Workspaces", "profile work personal separate liked playlists"),
 
         .. ShortcutLines(),
         new(SettingId.Mouse, Shortcuts, "Mouse", "Mouse", "wheel zoom pan button"),

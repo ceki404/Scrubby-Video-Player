@@ -18,3 +18,5 @@ dist/
 *.jpg
 *.log
 *.otf
+# The front page pictures are the one exception
+!docs/img/*.png

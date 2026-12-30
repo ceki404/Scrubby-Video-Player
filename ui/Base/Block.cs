@@ -21,7 +21,7 @@ public class Block : Decorator
 
     public Block()
     {
-        MaxWidth = Metrics.BlockMaxWidth;
+        SetResourceReference(MaxWidthProperty, "block-w");
         foreach (var (text, style, color) in new[] { (_title, "section", "text-muted"), (_note, "note", "text-muted"), (_error, "note", "danger") })
         {
             text.SetResourceReference(StyleProperty, style);
@@ -96,7 +96,7 @@ internal sealed class BlockRows : Panel
         double width = 0, height = 0;
         foreach (UIElement child in InternalChildren)
         {
-            if (child is Row row) row.MinHeight = IsDense ? Metrics.RowHDense : Metrics.RowH;
+            if (child is Row row) row.IsDense = IsDense;
             child.Measure(new Size(available.Width, double.PositiveInfinity));
             width = Math.Max(width, child.DesiredSize.Width);
             height += child.DesiredSize.Height;
@@ -159,6 +159,7 @@ public class Row : KitButton
     private readonly StackPanel _texts;
     private string? _tile;
     private RowTone _tone;
+    private bool _dense;
 
     public Row()
     {
@@ -230,6 +231,17 @@ public class Row : KitButton
 
     /// <summary>The whole row hovers, takes the ring and clicks. For rows that open a page, in-app links and danger rows.</summary>
     public bool IsClickable { get => (bool)GetValue(IsClickableProperty); set => SetValue(IsClickableProperty, value); }
+
+    /// <summary>In a dense block: 36 high instead of the 44 of its style.</summary>
+    internal bool IsDense
+    {
+        set
+        {
+            if (value == _dense) return;
+            _dense = value;
+            if (value) SetResourceReference(MinHeightProperty, "row-h-dense"); else ClearValue(MinHeightProperty);
+        }
+    }
 
     internal TextBlock TitleElement => _title;
     internal TextBlock SubtitleElement => _subtitle;

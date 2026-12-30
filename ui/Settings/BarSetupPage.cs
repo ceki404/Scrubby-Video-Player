@@ -25,7 +25,9 @@ internal sealed class BarSetupPage : StackPanel
     ];
 
     private readonly SettingsContext _context;
-    private readonly PreviewFrame _frame = new();
+    private readonly PreviewFrame _frame = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _left;
+    private readonly Block _block;
     private readonly TextBlock _help = SettingsParts.Text(NoLine, "note", "text-muted");
     private readonly StackPanel _legend = new() { Margin = new Thickness(0, Metrics.Space3, 0, 0) };
     private readonly Dictionary<BarPart, (Row Row, Switch Toggle)> _lines = [];
@@ -42,9 +44,9 @@ internal sealed class BarSetupPage : StackPanel
         _help.TextWrapping = TextWrapping.Wrap;
         _legend.Children.Add(LegendLine("danger", "Would be removed", 0));
         _legend.Children.Add(LegendLine("success", "Would be added", Metrics.Space2));
-        var left = new StackPanel { Width = 240 - Metrics.Space4, Margin = new Thickness(Metrics.Space4, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { _help, _legend } };
+        _left = new StackPanel { Margin = new Thickness(Metrics.Space4, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { _help, _legend } };
 
-        var block = new Block { Note = Note, Width = Metrics.BlockMaxWidth, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+        _block = new Block { Note = Note, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         foreach (var (part, title, _) in Lines)
         {
             var toggle = new Switch();
@@ -62,11 +64,12 @@ internal sealed class BarSetupPage : StackPanel
             toggle.LostKeyboardFocus += (_, _) => { if (_ring == part) Ring(null); };
             toggle.PreviewKeyDown += (_, _) => Ring(part);
             _lines[part] = (row, toggle);
-            block.Rows.Add(row);
+            _block.Rows.Add(row);
         }
 
         Children.Add(card);
-        Children.Add(new Grid { Margin = new Thickness(0, Metrics.Space5, 0, 0), Children = { left, block } });
+        Children.Add(new Grid { Margin = new Thickness(0, Metrics.Space5, 0, 0), Children = { _left, _block } });
+        SetWidths(240, Metrics.BlockMaxWidth);
         _shown = context.Settings.Current.Bar;
         ShowParts();
     }
@@ -97,6 +100,9 @@ internal sealed class BarSetupPage : StackPanel
             }
         }
     }
+
+    /// <summary>The two columns of the window, 24 apart.</summary>
+    public void SetWidths(double left, double right) => (_left.Width, _block.Width) = (left - Metrics.Space4, right);
 
     internal PreviewFrame Frame => _frame;
     internal string HelpText => _help.Text;

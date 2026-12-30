@@ -22,6 +22,8 @@ internal static class SettingsTests
             Equal((10, 10, false, false, true, RepeatMode.Off),
                 (s.SkipBackSeconds, s.SkipForwardSeconds, s.SubtitlesByDefault, s.SmartReset, s.ViewInHdr, s.Repeat));
             Equal((AppTheme.Dark, Accent.Sandstone, new BarParts(true, false, true, true), TagSet.Default), (s.Theme, s.Accent, s.Bar, s.Tags));
+            Equal((100, 100d, true, TimelineLabel.FrameStamp), (s.TextSize, s.BarSize, s.ReadoutsFollowBar, s.TimelineLabel));
+            Equal((false, "default"), (s.WorkspacesOn, s.LastWorkspace));
             Equal(null, s.BufferGb);
             Equal((SaveMode.Standard, StandardDepth.Bits8), (s.SaveMode, s.StandardDepth));
             Equal((Folders.Pictures, Folders.Hdr, Folders.Clips), (s.PicturesFolder, s.HdrFolder, s.ClipsFolder));
@@ -41,6 +43,7 @@ internal static class SettingsTests
         Test("settings: the lists the settings window offers", () =>
         {
             Same([3, 5, 10, 15, 30, 45, 60], AppSettings.SkipChoices);
+            Same([85, 100, 115, 130, 150], AppSettings.TextSizes);
             Same(["Playback", "Appearance", "Performance", "Saving", "KeyboardShortcuts", "About"], Enum.GetNames<SettingsSection>());
             var tokens = JsonNode.Parse(File.ReadAllText(Path.Combine(Root, "..", "design-system", "tokens.json")))!.ToJsonString();
             Equal(16, Enum.GetValues<Accent>().Length);
@@ -58,6 +61,7 @@ internal static class SettingsTests
                     SkipBackSeconds = 3, SkipForwardSeconds = 60, SubtitlesByDefault = true, SmartReset = true, ViewInHdr = false,
                     Repeat = RepeatMode.All, Theme = AppTheme.Light, Accent = Accent.Sagebrush, Bar = new(false, true, false, false),
                     Tags = TagSet.Default.WithCount(7).WithName(2, "Çekim 日本").WithColour(0, TagColour.Olive), BufferGb = 2.5,
+                    TextSize = 130, BarSize = 117.25, ReadoutsFollowBar = false, TimelineLabel = TimelineLabel.Both, WorkspacesOn = true, LastWorkspace = "w1",
                     SaveMode = SaveMode.Both, StandardDepth = StandardDepth.Bits16,
                     PicturesFolder = @"D:\çekim\frames", HdrFolder = @"D:\hdr", ClipsFolder = @"E:\clips",
                     Window = new(-1200.5, 20, 1280, 800), WindowMaximised = true, SideMenuWidth = 312, SideMenuShown = false,
@@ -215,6 +219,7 @@ internal static class SettingsTests
                  "window": {"left": 3}, "lastSettingsSection": 7, "skipBackSeconds": 7, "skipForwardSeconds": 45, "theme": "Blue",
                  "accent": "sky", "repeat": 5, "sideMenuTab": "Recent", "bufferGb": -1, "smartReset": "yes", "viewInHdr": false,
                  "bar": {"frameStamp": true, "panAndZoom": 0, "clipOptions": false}, "picturesFolder": "", "clipsFolder": 5,
+                 "textSize": 110, "barSize": 500, "readoutsFollowBar": 1, "timelineLabel": "Clock", "workspacesOn": "on", "lastWorkspace": 3,
                  "shortcuts": {"Teleport": {"vk": 84}, "Rotate": {"vk": 84}, "Like": "L", "Mute": null}}
                 """);
             using (var store = Open())
@@ -224,6 +229,8 @@ internal static class SettingsTests
                 Equal((null, SettingsSection.Playback, 10, 45), (s.Window, s.LastSettingsSection, s.SkipBackSeconds, s.SkipForwardSeconds));
                 Equal((AppTheme.Dark, Accent.Sandstone, RepeatMode.Off, SideMenuTab.Liked), (s.Theme, s.Accent, s.Repeat, s.SideMenuTab));
                 Equal((null, false, false), (s.BufferGb, s.SmartReset, s.ViewInHdr));
+                Equal((100, 160d, true, TimelineLabel.FrameStamp), (s.TextSize, s.BarSize, s.ReadoutsFollowBar, s.TimelineLabel));
+                Equal((false, "default"), (s.WorkspacesOn, s.LastWorkspace));
                 Equal(new BarParts(true, true, true, false), s.Bar);
                 Equal((Folders.Pictures, Folders.Clips), (s.PicturesFolder, s.ClipsFolder));
                 Equal(new KeyCombo('T'), s.Keys[PlayerAction.Rotate]);
@@ -276,6 +283,7 @@ internal static class SettingsTests
                 SkipBackSeconds = 4, SkipForwardSeconds = -10, BufferGb = double.NaN, Accent = (Accent)99, Theme = (AppTheme)2,
                 SaveMode = (SaveMode)(-1), StandardDepth = (StandardDepth)10, Repeat = (RepeatMode)3, HdrFolder = "",
                 LastSettingsSection = (SettingsSection)6, SideMenuTab = (SideMenuTab)9, Tags = null!,
+                TextSize = 0, BarSize = 12, TimelineLabel = (TimelineLabel)9, LastWorkspace = null!,
             });
             var s = store.Current;
             Equal((1d, 1d, 240d), (s.Volume, s.SplitRatio, s.SideMenuWidth));
@@ -283,6 +291,9 @@ internal static class SettingsTests
             Equal((10, 10, null, Accent.Sandstone, AppTheme.Dark), (s.SkipBackSeconds, s.SkipForwardSeconds, s.BufferGb, s.Accent, s.Theme));
             Equal((SaveMode.Standard, StandardDepth.Bits8, RepeatMode.Off, Folders.Hdr), (s.SaveMode, s.StandardDepth, s.Repeat, s.HdrFolder));
             Equal((SettingsSection.Playback, SideMenuTab.Liked, TagSet.Default), (s.LastSettingsSection, s.SideMenuTab, s.Tags));
+            Equal((100, 80d, TimelineLabel.FrameStamp, "default"), (s.TextSize, s.BarSize, s.TimelineLabel, s.LastWorkspace));
+            store.Update(x => x with { BarSize = double.NaN });
+            Equal(100d, store.Current.BarSize);
             store.Update(x => x with { BufferGb = 0 });
             Equal(null, store.Current.BufferGb);
             store.Update(x => x with { BufferGb = 0.5 });

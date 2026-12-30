@@ -30,6 +30,10 @@ internal sealed class SettingsContext(SettingsStore settings, KeyBindings bindin
     public Action<string> ShowFolder { get; } = showFolder;
     public IPerformanceSource Performance { get; } = performance;
     public MonitorHdr MonitorHdr { get; set; }
+    /// <summary>Null = the window has no workspaces to set up.</summary>
+    public WorkspaceStore? Workspaces { get; init; }
+    /// <summary>Opens the page of the workspaces (set by the window).</summary>
+    public Action OpenWorkspaces { get; set; } = () => { };
     /// <summary>Opens the Control bar setup page (set by the window).</summary>
     public Action OpenBarSetup { get; set; } = () => { };
 }
@@ -48,6 +52,8 @@ internal static class SettingsText
     public static string Seconds(double seconds) => seconds.ToString("0.#", Plain) + Nbsp + "s";
     /// <summary>"35 %".</summary>
     public static string Percent(double share) => Math.Round(Math.Clamp(share, 0, 1) * 100).ToString(Plain) + Nbsp + "%";
+    /// <summary>"115 %", for a whole number of per cent.</summary>
+    public static string Size(int percent) => percent.ToString(Plain) + Nbsp + "%";
     public static string OnOff(bool on) => on ? "On" : "Off";
     /// <summary>"Ctrl+S", or "None" for an action without a key.</summary>
     public static string Key(KeyCombo? key, string none = "None") => key?.ToString() ?? none;
@@ -56,6 +62,7 @@ internal static class SettingsText
     public static string AccentKey(Accent accent) => accent.ToString().ToLowerInvariant();
     public static string SaveMode(SaveMode mode) => mode == Core.SaveMode.Hdr ? "HDR" : mode.ToString();
     public static string Depth(StandardDepth depth) => depth == StandardDepth.Bits16 ? "16-bit" : "8-bit";
+    public static string Label(TimelineLabel label) => label switch { TimelineLabel.FrameStamp => "Frame stamp", TimelineLabel.Time => "Time", _ => "Both" };
     public static string BarCount(BarParts parts) => $"{Enum.GetValues<BarPart>().Count(p => parts[p])} of 4 on";
     public static string TagColour(TagColour colour) => colour.ToString().ToLowerInvariant();
 }

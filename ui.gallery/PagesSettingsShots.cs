@@ -68,6 +68,14 @@ internal static class SettingsShots
             d.Window.ScrollArea.ScrollToEnd();
         }));
         store.Update(s => s with { Tags = TagSet.Default });
+        // The text at its largest.
+        Theme.SetTextSize(150);
+        store.Update(s => s with { TextSize = 150 });
+        foreach (var section in Enum.GetValues<SettingsSection>()) await Shoot($"02-text-150-{section}", section);
+        store.Update(s => s with { WorkspacesOn = true });
+        await Shoot("02-text-150-workspaces", SettingsSection.Saving, d => Do(d.Window.OpenWorkspaces));
+        store.Update(s => s with { WorkspacesOn = false, TextSize = 100 });
+        Theme.SetTextSize(100);
         await Shoot("04-tag-colours", SettingsSection.Appearance, async d =>
         {
             d.Window.ScrollArea.ScrollToEnd();
@@ -142,6 +150,18 @@ internal static class SettingsShots
         store.Update(s => s with { PicturesFolder = @"Q:\Not there\Video stills from the summer holiday\Frames that I want to keep" });
         await Shoot("22-saving-folder-missing", SettingsSection.Saving, async d => await Task.WhenAll(View<SavingSection>(d).Folders.Select(f => f.Checking)));
         store.Update(s => s with { PicturesFolder = pictures });
+
+        await Shoot("22b-workspaces", SettingsSection.Saving, d => Do(() =>
+        {
+            store.Update(s => s with { WorkspacesOn = true });
+            d.Window.OpenWorkspaces();
+            var page = d.Window.WorkspacesPage!;
+            Drive.Click(page.AddButton);
+            page.NameField.Text = "Work";
+            Drive.Click(page.IconButtons.First(b => b.Label == "Work"));
+            Drive.Click(page.HasColour);
+        }));
+        store.Update(s => s with { WorkspacesOn = false });
 
         await Shoot("23-keys", SettingsSection.KeyboardShortcuts);
         await Shoot("24-keys-listening", SettingsSection.KeyboardShortcuts, d => Do(() =>

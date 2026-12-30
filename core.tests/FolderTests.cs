@@ -76,7 +76,10 @@ internal static class FolderTests
             NewFile(dir, "b.mov");
             WaitFor(() => list.Items.Count == 2, "live again");
             Thread.Sleep(300);
-            Directory.Move(dir, dir + "2");
+            // Windows refuses the move while the list happens to be reading the folder: try again for a moment.
+            for (int tries = 0; ; tries++)
+                try { Directory.Move(dir, dir + "2"); break; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && tries < 20) { Thread.Sleep(100); }
             WaitFor(() => list.Items.Count == 0, "empty after move");
         });
 

@@ -8,8 +8,8 @@ using System.Windows.Media;
 namespace FramePlayer.Ui;
 
 /// <summary>
-/// One line of text that is shortened in the middle, keeping the last 8 characters, or at the end. The full text is
-/// its tooltip while shortened.
+/// One line of text that is shortened in the middle, keeping the last 8 characters, or at the end or the start. The
+/// full text is its tooltip while shortened.
 /// </summary>
 public sealed class EllipsisText : FrameworkElement
 {
@@ -19,6 +19,8 @@ public sealed class EllipsisText : FrameworkElement
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(EllipsisText),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty AtEndProperty = DependencyProperty.Register(nameof(AtEnd), typeof(bool), typeof(EllipsisText),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty AtStartProperty = DependencyProperty.Register(nameof(AtStart), typeof(bool), typeof(EllipsisText),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty HasTipProperty = DependencyProperty.Register(nameof(HasTip), typeof(bool), typeof(EllipsisText),
         new PropertyMetadata(true, (d, _) => ((EllipsisText)d).UpdateTip()));
@@ -41,6 +43,8 @@ public sealed class EllipsisText : FrameworkElement
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     /// <summary>Shorten at the end instead of in the middle.</summary>
     public bool AtEnd { get => (bool)GetValue(AtEndProperty); set => SetValue(AtEndProperty, value); }
+    /// <summary>Shorten at the start: for a folder, whose last part says most.</summary>
+    public bool AtStart { get => (bool)GetValue(AtStartProperty); set => SetValue(AtStartProperty, value); }
     /// <summary>False when something else already shows a tooltip here.</summary>
     public bool HasTip { get => (bool)GetValue(HasTipProperty); set => SetValue(HasTipProperty, value); }
 
@@ -84,8 +88,8 @@ public sealed class EllipsisText : FrameworkElement
         Try(text);
         if (_width > width)
         {
-            string tail = AtEnd || text.Length <= Kept ? "" : text[Cut(text, text.Length - Kept)..];
-            int low = 0, high = Math.Max(text.Length - tail.Length - 1, 0); // how many characters stay in front
+            string tail = AtEnd || AtStart || text.Length <= Kept ? "" : text[Cut(text, text.Length - Kept)..];
+            int low = 0, high = Math.Max(text.Length - tail.Length - 1, 0); // how many characters stay in front, or at the end with AtStart
             while (low < high)
             {
                 int mid = (low + high + 1) / 2;
@@ -94,7 +98,7 @@ public sealed class EllipsisText : FrameworkElement
             }
             Try(Shorten(low));
 
-            string Shorten(int front) => text[..Cut(text, front)] + Dots + tail;
+            string Shorten(int kept) => AtStart ? Dots + text[CutAfter(text, text.Length - kept)..] : text[..Cut(text, kept)] + Dots + tail;
         }
         UpdateTip();
 
@@ -108,6 +112,8 @@ public sealed class EllipsisText : FrameworkElement
 
     /// <summary>Never between the two halves of an emoji.</summary>
     private static int Cut(string text, int at) => at > 0 && at < text.Length && char.IsLowSurrogate(text[at]) ? at - 1 : at;
+
+    private static int CutAfter(string text, int at) => at > 0 && at < text.Length && char.IsLowSurrogate(text[at]) ? at + 1 : at;
 
     private void UpdateTip()
     {

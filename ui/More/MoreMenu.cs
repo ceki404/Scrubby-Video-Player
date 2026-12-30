@@ -76,7 +76,7 @@ public sealed class MoreMenu : Decorator
         };
         _scroller = new ThinScrollViewer { Content = all };
         Child = new PopupFrame { Padding = new Thickness(0, PanelPadding, 0, PanelPadding), Content = _scroller };
-        Width = PanelWidth + Metrics.ShadowRoom.Left + Metrics.ShadowRoom.Right;
+        FitWidth();
 
         // A click elsewhere in the menu gives up the name field.
         PreviewMouseDown += (_, e) =>
@@ -174,11 +174,15 @@ public sealed class MoreMenu : Decorator
     /// <summary>The menu as it opens: track list and name field closed, no ring, scrolled to the top.</summary>
     public void Reset()
     {
+        FitWidth();
         CloseNameField(refocus: false);
         (_tracksOpen, _ringShown, _ringKey) = (false, false, null);
         ShowAll();
         _scroller.ScrollToTop();
     }
+
+    /// <summary>320 wide, wider with bigger text.</summary>
+    private void FitWidth() => Width = Math.Round(PanelWidth * Math.Max(Theme.TextScale, 1)) + Metrics.ShadowRoom.Left + Metrics.ShadowRoom.Right;
 
     /// <summary>
     /// The keys of the open menu (DESIGN.md 5.5). The window calls this first for every key press while the menu is
@@ -465,7 +469,9 @@ public sealed class MoreMenu : Decorator
         var title = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
         title.SetResourceReference(StyleProperty, "section");
         title.SetResourceReference(TextBlock.ForegroundProperty, "text-muted");
-        return new Border { Height = Metrics.MenuTitle, Margin = new Thickness(0, gapAbove, 0, 0), Padding = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0), Child = title };
+        var row = new Border { Margin = new Thickness(0, gapAbove, 0, 0), Padding = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0), Child = title };
+        row.SetResourceReference(HeightProperty, "title-row-h");
+        return row;
     }
 
     /// <summary>A line that is not a row: nothing to click, no stop for the ring.</summary>
@@ -474,7 +480,9 @@ public sealed class MoreMenu : Decorator
         var note = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
         note.SetResourceReference(StyleProperty, "body");
         note.SetResourceReference(TextBlock.ForegroundProperty, "text-muted");
-        return new Border { Height = Metrics.MenuItem, Padding = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0), Child = note };
+        var row = new Border { Padding = new Thickness(Metrics.Space4, 0, Metrics.Space4, 0), Child = note };
+        row.SetResourceReference(HeightProperty, "row-h-dense");
+        return row;
     }
 
     private static bool IsInside(DependencyObject hit, DependencyObject parent)

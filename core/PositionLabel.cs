@@ -35,6 +35,21 @@ public static partial class PositionLabel
     public static string Total(IFrameTimeline timeline) =>
         timeline.FrameCount == 0 ? Empty : Format(timeline, timeline.FrameCount - 1);
 
+    /// <summary>A frame's time as m:ss.mmm; with hours (h:mm:ss.mmm) when the video, not the position, is an hour or longer.</summary>
+    public static string Time(IFrameTimeline timeline, int frame)
+    {
+        long time = timeline.MillisecondsAt(frame), seconds = time / 1000, minutes = seconds / 60;
+        string rest = $"{seconds % 60:00}.{time % 1000:000}";
+        return timeline.MillisecondsAt(timeline.FrameCount - 1) >= 3_600_000 ? $"{minutes / 60}:{minutes % 60:00}:{rest}" : $"{minutes}:{rest}";
+    }
+
+    /// <summary>What the label at the timeline handle shows: as the user chose, but only the time while the frame stamp is switched off.</summary>
+    /// <param name="stampShown">BarParts.ShowsFrameStamp.</param>
+    public static string ForTimeline(IFrameTimeline timeline, int frame, TimelineLabel choice, bool stampShown) =>
+        !stampShown || choice == TimelineLabel.Time ? Time(timeline, frame)
+        : choice == TimelineLabel.Both ? $"{Format(timeline, frame)} · {Time(timeline, frame)}"
+        : Format(timeline, frame);
+
     /// <summary>Reads what was typed in the jump box. Never clamps or rounds.</summary>
     public static JumpResult Parse(string? text, IFrameTimeline timeline)
     {
